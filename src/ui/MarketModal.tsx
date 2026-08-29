@@ -61,7 +61,7 @@ export function MarketModal() {
           return (
             <div key={l.id} className="rise flex flex-col border border-line bg-panel2 transition-colors hover:border-amber/50">
               <div className="flex gap-3 p-2.5 pb-1.5">
-                <CarTop model={l.model} color={l.colorHex} alloys={l.options.alloys} sunroof={l.options.sunroof} gti={l.trim === "GTi"} rust={rust} size={l.model === "meridian" ? 50 : 58} />
+                <CarTop model={l.model} color={l.colorHex} alloys={l.options.alloys} sunroof={l.options.sunroof} gti={isFlagship(l.trim)} rust={rust} size={l.model === "meridian" ? 50 : 58} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-[13px] font-bold text-snow">{trim.name}</span>

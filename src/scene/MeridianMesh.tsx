@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import type { Car } from "../game/types";
@@ -6,47 +6,38 @@ import { useGame } from "../game/store";
 import type { CarFx } from "./CarMesh";
 import { Mist, Sparks } from "./CarMesh";
 import {
-  CarRustSpots, CarShadow, EngineBay, GroundRings, JackStands, Wheel,
-  extrudeBody, paintState, type RustSpotDef,
+  BareHub, CarRustSpots, CarShadow, EngineBay, GroundRings, JackStands, VoxelWheel,
+  paintState, type RustSpotDef,
 } from "./carFx";
 
-/* Meridian 390 — big three-box sedan, same flat extruded-silhouette language as the Fuchs.
-   u = 0 rear … 4.7 front; z = u − 2.35. */
-const BODY_PTS: [number, number][] = [
-  [0.06, 0.38], [0.02, 0.70], [0.34, 0.78],      // boot face & deck
-  [1.32, 0.78], [1.52, 0.82],                     // rear glass base
-  [3.12, 0.82],                                   // cowl
-  [3.32, 0.77], [4.42, 0.77],                     // bonnet line
-  [4.62, 0.60], [4.56, 0.38],                     // nose
-];
-const GLASS_PTS: [number, number][] = [
-  [1.60, 0.84], [1.84, 1.17], [2.94, 1.17], [3.16, 0.84],
-];
+/* ------------------------------------------------------------------
+   MERIDIAN 390 — voxel three-box sedan, same box grammar as the Fuchs.
+   Front = +z. Length 4.8 (z −2.4…2.4), width 1.8.
+------------------------------------------------------------------- */
 
 const RUST: RustSpotDef[] = [
-  { p: [0.81, 0.34, 0.4], s: 0.3, zone: "structure" },
-  { p: [-0.81, 0.34, -0.6], s: 0.28, zone: "structure" },
-  { p: [0.81, 0.34, -1.2], s: 0.26, zone: "structure" },
-  { p: [-0.81, 0.34, 0.9], s: 0.3, zone: "structure" },
-  { p: [0.4, 0.05, -0.4], s: 0.42, zone: "structure" },
-  { p: [-0.35, 0.05, 0.6], s: 0.4, zone: "structure" },
-  { p: [0.15, 0.05, -1.5], s: 0.42, zone: "structure" },
-  { p: [0.6, 0.72, 1.95], s: 0.22, zone: "body" },
-  { p: [-0.6, 0.72, 1.9], s: 0.2, zone: "body" },
-  { p: [0.5, 0.76, -1.85], s: 0.24, zone: "body" },
-  { p: [-0.45, 0.76, -1.8], s: 0.22, zone: "body" },
-  { p: [0.79, 0.55, -1.6], s: 0.2, zone: "body" },
-  { p: [-0.79, 0.55, 1.2], s: 0.2, zone: "body" },
+  // floor pans (structural)
+  { p: [0.4, 0.06, -0.5], s: 0.42, zone: "structure", flat: true },
+  { p: [-0.35, 0.06, 0.8], s: 0.4, zone: "structure", flat: true },
+  { p: [0.15, 0.06, -1.6], s: 0.42, zone: "structure", flat: true },
+  // sills & arches (structural)
+  { p: [0.92, 0.48, -0.3], s: 0.3, zone: "structure" },
+  { p: [-0.92, 0.5, 0.6], s: 0.28, zone: "structure" },
+  { p: [0.92, 0.45, -1.5], s: 0.26, zone: "structure" },
+  { p: [-0.92, 0.5, -1.1], s: 0.3, zone: "structure" },
+  { p: [0.92, 0.55, 1.7], s: 0.24, zone: "structure" },
+  // panels (body)
+  { p: [-0.45, 0.96, 1.6], s: 0.24, zone: "body", flat: true },   // hood top
+  { p: [0.4, 0.96, -1.75], s: 0.26, zone: "body", flat: true },   // trunk lid
+  { p: [0.5, 0.6, 2.38], s: 0.22, zone: "body" },
+  { p: [-0.55, 0.72, -2.38], s: 0.24, zone: "body" },
+  { p: [0.3, 1.33, -0.2], s: 0.22, zone: "body", flat: true },    // roof
 ];
 
 export function MeridianMesh({ car, fx }: { car: Car; fx: CarFx }) {
   const group = useRef<THREE.Group>(null);
   const hood = useRef<THREE.Group>(null);
   const liftY = useRef(0);
-  const p = paintState(car);
-
-  const bodyGeo = useMemo(() => extrudeBody(BODY_PTS, 1.62, 4.7), []);
-  const glassGeo = useMemo(() => extrudeBody(GLASS_PTS, 1.46, 4.7), []);
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -69,11 +60,17 @@ export function MeridianMesh({ car, fx }: { car: Car; fx: CarFx }) {
     }
   });
 
+  const p = paintState(car);
   const trim = car.trim;
-  const upmarket = trim === "Executive" || trim === "Regent";
-  const wheelStyle =
-    trim === "Regent" ? (car.options.alloys ? ("turbine" as const) : ("cover" as const))
-    : trim === "Executive" ? ("cover" as const)
+  const regent = trim === "Regent";
+  const executive = trim === "Executive";
+  const upmarket = regent || executive;
+  const glass = !car.flags.glassOut;
+  const glassCol = glass ? "#20262c" : "#0e1114";
+  const bumperCol = upmarket ? "#c9ced3" : "#2c3036";
+  const wheelStyle = regent
+    ? (car.options.alloys ? ("turbine" as const) : ("cover" as const))
+    : executive ? ("cover" as const)
     : car.options.alloys ? ("cover" as const) : ("steel" as const);
 
   return (
@@ -89,132 +86,169 @@ export function MeridianMesh({ car, fx }: { car: Car; fx: CarFx }) {
       onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { document.body.style.cursor = "default"; }}
     >
-      <CarShadow w={2.0} l={5.0} />
+      <CarShadow w={2.1} l={5.1} />
 
-      {/* body shell */}
-      <mesh geometry={bodyGeo} castShadow receiveShadow>
-        <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} />
+      {/* underbody */}
+      <mesh position={[0, 0.22, 0]}>
+        <boxGeometry args={[1.56, 0.18, 4.4]} />
+        <meshStandardMaterial color="#14171b" roughness={0.95} />
       </mesh>
 
-      {/* greenhouse glass */}
-      {!car.flags.glassOut ? (
-        <mesh geometry={glassGeo} castShadow>
-          <meshStandardMaterial color="#20262c" roughness={0.15} metalness={0.6} />
-        </mesh>
-      ) : (
-        <mesh geometry={glassGeo}>
-          <meshStandardMaterial color="#14181c" roughness={1} />
-        </mesh>
-      )}
+      {/* main slab */}
+      <mesh position={[0, 0.56, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.8, 0.5, 4.7]} />
+        <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+      </mesh>
 
-      {/* roof panel */}
-      <mesh position={[0, 1.18, 0.03]} castShadow>
-        <boxGeometry args={[1.3, 0.05, 1.62]} />
-        <meshStandardMaterial color={trim === "Regent" ? "#23252a" : p.color} roughness={trim === "Regent" ? 0.75 : p.rough} metalness={trim === "Regent" ? 0.05 : p.metal} />
+      {/* bumpers */}
+      <mesh position={[0, 0.38, 2.39]}>
+        <boxGeometry args={[1.86, 0.15, 0.14]} />
+        <meshStandardMaterial color={bumperCol} roughness={0.35} metalness={upmarket ? 0.7 : 0.1} />
+      </mesh>
+      <mesh position={[0, 0.38, -2.39]}>
+        <boxGeometry args={[1.86, 0.15, 0.14]} />
+        <meshStandardMaterial color={bumperCol} roughness={0.35} metalness={upmarket ? 0.7 : 0.1} />
       </mesh>
 
       {/* chrome beltline (Executive / Regent) */}
       {upmarket && (
-        <mesh position={[0, 0.815, 0.02]}>
-          <boxGeometry args={[1.66, 0.03, 3.55]} />
+        <mesh position={[0, 0.72, 0]}>
+          <boxGeometry args={[1.84, 0.04, 4.4]} />
           <meshStandardMaterial color="#c9ced3" roughness={0.28} metalness={0.85} />
         </mesh>
       )}
 
-      {/* bonnet — hinged at the cowl */}
-      <group ref={hood} position={[0, 0.77, 0.97]}>
-        <mesh position={[0, 0.02, 0.55]} castShadow>
-          <boxGeometry args={[1.56, 0.05, 1.12]} />
-          <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} />
+      {/* hood (hinged at cowl) */}
+      <group ref={hood} position={[0, 0.81, 1.0]}>
+        <mesh position={[0, 0.07, 0.65]} castShadow>
+          <boxGeometry args={[1.64, 0.14, 1.35]} />
+          <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
         </mesh>
       </group>
-      {/* engine bay */}
-      <mesh position={[0, 0.58, 1.5]}>
-        <boxGeometry args={[1.42, 0.28, 1.02]} />
+      {/* engine bay — the long six */}
+      <mesh position={[0, 0.71, 1.65]}>
+        <boxGeometry args={[1.5, 0.2, 1.1]} />
         <meshStandardMaterial color="#14171b" roughness={0.95} />
       </mesh>
-      <EngineBay car={car} z={1.5} len={0.95} y={0.5} h={0.4} />
+      <EngineBay car={car} z={1.65} len={1.0} y={0.56} h={0.3} />
 
-      {/* grille + headlights */}
-      <mesh position={[0, 0.6, 2.33]}>
-        <boxGeometry args={[1.3, 0.18, 0.06]} />
-        <meshStandardMaterial color="#22262b" roughness={0.5} metalness={0.3} />
+      {/* trunk lid */}
+      <mesh position={[0, 0.88, -1.75]} castShadow>
+        <boxGeometry args={[1.64, 0.13, 1.15]} />
+        <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
       </mesh>
-      {[-0.56, 0.56].map((x) => (
-        <mesh key={x} position={[x, 0.62, 2.34]}>
-          <boxGeometry args={[0.34, 0.12, 0.05]} />
-          <meshStandardMaterial color="#dfe6e8" roughness={0.15} metalness={0.4} />
+      {regent && (
+        <mesh position={[0, 0.97, -1.3]}>
+          <boxGeometry args={[1.3, 0.05, 0.16]} />
+          <meshStandardMaterial color="#14161a" roughness={0.6} />
+        </mesh>
+      )}
+
+      {/* cabin block */}
+      <mesh position={[0, 1.06, -0.1]} castShadow>
+        <boxGeometry args={[1.52, 0.5, 2.3]} />
+        <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+      </mesh>
+      {/* Regent vinyl roof */}
+      {regent && (
+        <mesh position={[0, 1.32, -0.3]}>
+          <boxGeometry args={[1.44, 0.04, 1.7]} />
+          <meshStandardMaterial color="#23252a" roughness={0.8} />
+        </mesh>
+      )}
+      {car.options.sunroof && !regent && (
+        <mesh position={[0, 1.32, 0.2]}>
+          <boxGeometry args={[0.66, 0.03, 0.55]} />
+          <meshStandardMaterial color="#1a2026" roughness={0.15} metalness={0.6} />
+        </mesh>
+      )}
+
+      {/* windows */}
+      <mesh position={[0, 1.04, glass ? 1.07 : 1.03]}>
+        <boxGeometry args={[1.36, 0.42, 0.08]} />
+        <meshStandardMaterial color={glassCol} roughness={0.15} metalness={glass ? 0.6 : 0.1} />
+      </mesh>
+      <mesh position={[0, 1.03, glass ? -1.27 : -1.23]}>
+        <boxGeometry args={[1.36, 0.4, 0.08]} />
+        <meshStandardMaterial color={glassCol} roughness={0.15} metalness={glass ? 0.6 : 0.1} />
+      </mesh>
+      {[-0.775, 0.775].map((x) => (
+        <mesh key={x} position={[x, 1.08, -0.1]}>
+          <boxGeometry args={[0.07, 0.34, 2.0]} />
+          <meshStandardMaterial color={glassCol} roughness={0.15} metalness={glass ? 0.6 : 0.1} />
         </mesh>
       ))}
-      {[-0.86, 0.86].map((x) => (
-        <mesh key={`i${x}`} position={[x, 0.58, 2.33]}>
-          <boxGeometry args={[0.12, 0.09, 0.05]} />
+
+      {/* nose: grille, chrome surround, headlights, indicators */}
+      {upmarket && (
+        <mesh position={[0, 0.6, 2.38]}>
+          <boxGeometry args={[1.24, 0.28, 0.04]} />
+          <meshStandardMaterial color="#c9ced3" roughness={0.28} metalness={0.85} />
+        </mesh>
+      )}
+      <mesh position={[0, 0.6, 2.41]}>
+        <boxGeometry args={[1.1, 0.2, 0.06]} />
+        <meshStandardMaterial color="#22262b" roughness={0.5} metalness={0.3} />
+      </mesh>
+      {[-0.62, 0.62].map((x) => (
+        <mesh key={x} position={[x, 0.62, 2.41]}>
+          <boxGeometry args={[0.4, 0.14, 0.07]} />
+          <meshStandardMaterial color="#e6e2d0" roughness={0.2} emissive="#5a5648" emissiveIntensity={0.2} />
+        </mesh>
+      ))}
+      {[-0.87, 0.87].map((x) => (
+        <mesh key={`i${x}`} position={[x, 0.52, 2.4]}>
+          <boxGeometry args={[0.13, 0.09, 0.06]} />
           <meshStandardMaterial color="#d98a2b" roughness={0.35} emissive="#7a4a10" emissiveIntensity={0.25} />
         </mesh>
       ))}
 
-      {/* door handles — four doors */}
-      {[-0.83, 0.83].map((x) =>
-        [0.35, -0.7].map((z) => (
-          <mesh key={`${x}${z}`} position={[x, 0.68, z]}>
-            <boxGeometry args={[0.05, 0.035, 0.2]} />
-            <meshStandardMaterial color={upmarket ? "#c9ced3" : "#2c3036"} roughness={0.3} metalness={0.7} />
-          </mesh>
-        )),
-      )}
-      {/* mirrors */}
-      {[-0.87, 0.87].map((x) => (
-        <mesh key={`m${x}`} position={[x, 0.93, 0.9]}>
-          <boxGeometry args={[0.14, 0.1, 0.12]} />
-          <meshStandardMaterial color="#1d2126" roughness={0.6} />
-        </mesh>
-      ))}
-
-      {/* tail lights */}
-      {[-0.56, 0.56].map((x) => (
-        <mesh key={`t${x}`} position={[x, 0.66, -2.34]}>
-          <boxGeometry args={[0.38, 0.14, 0.05]} />
+      {/* tail lights + exhaust */}
+      {[-0.62, 0.62].map((x) => (
+        <mesh key={`t${x}`} position={[x, 0.7, -2.37]}>
+          <boxGeometry args={[0.4, 0.18, 0.07]} />
           <meshStandardMaterial color="#8c1f1a" roughness={0.3} emissive="#4a100d" emissiveIntensity={0.3} />
         </mesh>
       ))}
-
-      {/* bumpers */}
-      <mesh position={[0, 0.42, 2.34]}>
-        <boxGeometry args={[1.7, 0.13, 0.12]} />
-        <meshStandardMaterial color={upmarket ? "#c9ced3" : "#2c3036"} roughness={0.3} metalness={0.7} />
-      </mesh>
-      <mesh position={[0, 0.42, -2.36]}>
-        <boxGeometry args={[1.7, 0.13, 0.12]} />
-        <meshStandardMaterial color={upmarket ? "#c9ced3" : "#2c3036"} roughness={0.3} metalness={0.7} />
-      </mesh>
-      {/* exhaust tip */}
-      <mesh position={[0.5, 0.22, -2.42]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.05, 0.05, 0.14, 10]} />
+      <mesh position={[0.5, 0.24, -2.45]}>
+        <boxGeometry args={[0.1, 0.08, 0.18]} />
         <meshStandardMaterial color="#8b929b" roughness={0.35} metalness={0.8} />
       </mesh>
 
-      {/* wheels */}
+      {/* mirrors + door handles (four doors) */}
+      {[-0.98, 0.98].map((x) => (
+        <mesh key={`m${x}`} position={[x, 0.98, 0.85]}>
+          <boxGeometry args={[0.16, 0.1, 0.14]} />
+          <meshStandardMaterial color="#1d2126" roughness={0.6} />
+        </mesh>
+      ))}
+      {[-0.92, 0.92].map((x) =>
+        [0.5, -0.65].map((z) => (
+          <mesh key={`h${x}${z}`} position={[x, 0.66, z]}>
+            <boxGeometry args={[0.04, 0.04, 0.22]} />
+            <meshStandardMaterial color={upmarket ? "#c9ced3" : "#2c3036"} roughness={0.35} metalness={0.6} />
+          </mesh>
+        )),
+      )}
+
+      {/* wheels — long wheelbase */}
       {!car.flags.wheelsOff ? (
         <>
-          <Wheel x={-0.74} z={1.5} y={0.36} r={0.36} style={wheelStyle} />
-          <Wheel x={0.74} z={1.5} y={0.36} r={0.36} style={wheelStyle} />
-          <Wheel x={-0.74} z={-1.5} y={0.36} r={0.36} style={wheelStyle} />
-          <Wheel x={0.74} z={-1.5} y={0.36} r={0.36} style={wheelStyle} />
+          <VoxelWheel x={-0.86} z={1.62} y={0.32} r={0.32} style={wheelStyle} />
+          <VoxelWheel x={0.86} z={1.62} y={0.32} r={0.32} style={wheelStyle} />
+          <VoxelWheel x={-0.86} z={-1.62} y={0.32} r={0.32} style={wheelStyle} />
+          <VoxelWheel x={0.86} z={-1.62} y={0.32} r={0.32} style={wheelStyle} />
         </>
       ) : (
         <>
-          {[1.5, -1.5].map((z) =>
-            [-0.74, 0.74].map((x) => (
-              <mesh key={`h${x}${z}`} position={[x, 0.19, z]} rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry args={[0.17, 0.17, 0.16, 12]} />
-                <meshStandardMaterial color="#5a5f66" roughness={0.6} metalness={0.5} />
-              </mesh>
-            )),
-          )}
+          <BareHub x={-0.86} z={1.62} y={0.32} />
+          <BareHub x={0.86} z={1.62} y={0.32} />
+          <BareHub x={-0.86} z={-1.62} y={0.32} />
+          <BareHub x={0.86} z={-1.62} y={0.32} />
         </>
       )}
 
-      {fx.stands && <JackStands liftY={liftY.current} />}
+      {fx.stands && <JackStands liftY={liftY.current} zs={[1.6, -1.6]} />}
       <CarRustSpots car={car} spots={RUST} />
       <Sparks on={fx.weld} />
       <Mist on={fx.paint} color={car.flags.basecoat || car.flags.clearcoat ? "#dfe6ea" : "#c9cdd1"} />

@@ -6,7 +6,7 @@ import {
   CAR_L, CAR_W, DOOR_W, GARAGES, STATION_DEFS, TASKS, taskById,
   bayAnchor, clamp, computeQuality, fmt, mulberry32, ri, rollCandidates,
   rollListings, skillFor, stationRect, rectsHit, stripValue, valueOf, workSpeed,
-  craftOf, defaultFlags, plate,
+  sellFraction, defaultFlags, plate,
 } from "./data";
 
 const MIN_PER_SEC = 10; // game minutes per real second at 1x
@@ -188,7 +188,7 @@ export const useGame = create<Store>()((set, get) => {
 
     const note = task.apply(car, q);
     if (task.once && !car.done.includes(task.id)) car.done.push(task.id);
-    const craftGroups = ["body", "paint", "engine", "mech", "cert"];
+    const craftGroups = ["quick", "body", "paint", "engine", "mech", "reassembly", "cert"];
     if (craftGroups.includes(task.group)) car.craft.push(q);
     car.history.push(`${task.name} — quality ${q} (${workerName(s, job.workerId)})`);
     gainSkill(s, job.workerId, task, task.hours);
@@ -671,18 +671,10 @@ export const useGame = create<Store>()((set, get) => {
           car.offerTimer = ri(Math.random, 110, 300) - Math.min(90, s.rep);
           if (car.offers.length < 3 && Math.random() < 0.9) {
             const v = valueOf(car);
-            const q = craftOf(car);
-            let kind: Car["offers"][number]["kind"];
-            const gti = car.trim === "GTi";
-            if (q > 80 && (gti || q > 86)) kind = "collector";
-            else if (q > 66) kind = Math.random() < 0.6 ? "enthusiast" : "private";
-            else if (q > 45) kind = "private";
-            else kind = Math.random() < 0.75 ? "dealer" : "scrap";
-            const mult =
-              kind === "collector" ? 1.15 + Math.random() * 0.17 :
-              kind === "enthusiast" ? 1.02 + Math.random() * 0.12 :
-              kind === "private" ? 0.9 + Math.random() * 0.12 :
-              kind === "dealer" ? 0.8 + Math.random() * 0.1 : 0.45 + Math.random() * 0.1;
+            // buyer appetite mirrors the car's state; only real craft earns a premium
+            const sf = sellFraction(car);
+            const kind: Car["offers"][number]["kind"] = sf.kind;
+            const mult = clamp(sf.mult * (1 + Math.random() * 0.14 - 0.05), 0.12, 1.35);
             const buyers: Record<string, string[]> = {
               collector: ["Museum curator", "Collector H. Baumann", "Classic club"],
               enthusiast: ["Fuchs club member", "Young enthusiast", "Rally fan"],

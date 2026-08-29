@@ -122,7 +122,8 @@ export function bayAnchor(s: { x: number; z: number; w: number; d: number; rot: 
 
 /* ---------- Value model ---------- */
 export function craftOf(c: Car): number {
-  return c.craft.length ? c.craft.reduce((a, b) => a + b, 0) / c.craft.length : 42;
+  // a car you've never touched carries no restoration craft
+  return c.craft.length ? c.craft.reduce((a, b) => a + b, 0) / c.craft.length : 35;
 }
 export function valueOf(c: Car): number {
   const t = TRIMS[c.trim];
@@ -148,30 +149,56 @@ export function stripValue(c: Car): number {
   return Math.round(out / 5) * 5;
 }
 
+/** Weighted condition average, 0–100. */
+export function condAvg(c: Car): number {
+  let avg = 0;
+  for (const s of SYSTEMS) avg += c.cond[s.id] * s.weight;
+  return avg;
+}
+
 /**
- * How hard the market discounts a car in its *as-is* state. Sellers price in the
- * defects (seized engine, non-runner, rotten shell, stripped interior); buyers do
- * the same — so reselling without fixing can never beat actually fixing.
+ * What fraction of `valueOf` a buyer will actually pay.
+ *
+ * The base mirrors how the *market* prices cars by condition tier — the same
+ * logic sellers use when they list. So a car resold untouched lands at roughly
+ * what you paid for it: no free money for doing nothing.
+ *
+ * The premium is paid only for genuine restoration craft. The better the work,
+ * the more buyers reach into their pockets — that's the whole profit engine.
  */
-export function asIsFactor(c: Car): number {
-  let p = 0;
-  if (!c.flags.runs) p += 0.45;
-  if (c.flags.seized) p += 0.15;
-  if (!c.flags.engineIn) p += 0.25;
-  if (c.cond.structure < 30) p += 0.18;
-  if (c.cond.body < 30) p += 0.1;
-  if (c.cond.paint < 20) p += 0.05;
-  if (c.flags.interiorOut) p += 0.1;
-  if (c.flags.glassOut) p += 0.08;
-  if (c.flags.wheelsOff) p += 0.06;
-  return clamp(1 - p, 0.25, 1);
+export function sellFraction(c: Car): { mult: number; kind: "collector" | "enthusiast" | "private" | "dealer" | "scrap" } {
+  const avg = condAvg(c);
+  const craft = craftOf(c);
+
+  // as-is market appetite by condition tier (matches listing priceF tiers)
+  const base = avg >= 68 ? 0.6 : avg >= 52 ? 0.46 : avg >= 38 ? 0.33 : 0.21;
+
+  // non-runner / gutted shells scare off everyone but the scrap man
+  let defect = 0;
+  if (!c.flags.runs) defect += 0.12;
+  if (c.flags.seized) defect += 0.05;
+  if (!c.flags.engineIn) defect += 0.08;
+
+  // craft premium — only earned by real work (craft sits at 35 untouched)
+  const prem = craft > 42 ? Math.min(0.65, (craft - 42) * 0.016) : 0;
+
+  const mult = clamp(base + prem - defect, 0.12, 1.3);
+
+  let kind: "collector" | "enthusiast" | "private" | "dealer" | "scrap";
+  if (mult >= 1.0) kind = "collector";
+  else if (mult >= 0.72) kind = "enthusiast";
+  else if (mult >= 0.5) kind = "private";
+  else if (avg < 25 || !c.flags.runs) kind = "scrap";
+  else kind = "dealer";
+  return { mult, kind };
 }
 
 /* ---------- Quality & speed ---------- */
 export function computeQuality(skill: number, tier: number | null, trait: Staff["trait"]): number {
   const t = trait === "careful" ? 8 : trait === "slow" ? -5 : 0;
-  const base = skill * 0.62 + (tier ? tier * 11 : 4) + t;
-  return clamp(Math.round(base + (Math.random() * 10 - 5)), 8, 99);
+  // even modest hands leave work clearly better than an untouched car (craft 35)
+  const base = skill * 0.5 + (tier ? tier * 12 : 6) + 25 + t;
+  return clamp(Math.round(base + (Math.random() * 10 - 5)), 15, 99);
 }
 export function workSpeed(skill: number, trait: Staff["trait"], hasWasher: boolean, washerTier: number, task: TaskDef): number {
   let s = 0.68 + (skill / 100) * 0.55;

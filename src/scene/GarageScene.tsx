@@ -5,6 +5,7 @@ import { useGame } from "../game/store";
 import { CAR_L, CAR_W, DOOR_W, GARAGES, taskById } from "../game/data";
 import { CarMesh, type CarFx } from "./CarMesh";
 import { MeridianMesh } from "./MeridianMesh";
+import { CorsaroMesh } from "./CorsaroMesh";
 import { PlacementGhost, StationMesh } from "./StationMesh";
 import { Workers } from "./WorkerMesh";
 import type { Car } from "../game/types";
@@ -286,6 +287,8 @@ function Cars() {
         }
         return car.model === "meridian"
           ? <MeridianMesh key={car.id} car={car} fx={fx} />
+          : car.model === "corsaro"
+          ? <CorsaroMesh key={car.id} car={car} fx={fx} />
           : <CarMesh key={car.id} car={car} fx={fx} />;
       })}
     </group>

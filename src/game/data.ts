@@ -23,14 +23,16 @@ export interface ModelSpec {
   trims: TrimId[]; bodies: BodyId[]; colors: { hex: string; name: string }[];
 }
 export const BODY_DEFS: Record<BodyId, { label: string; short: string; mult: number }> = {
-  hatch:  { label: "3-door hatch", short: "HATCH",  mult: 1.0 },
-  estate: { label: "Estate",       short: "ESTATE", mult: 1.06 },
-  sedan:  { label: "4-door sedan", short: "SEDAN",  mult: 1.0 },
-  wagon:  { label: "Wagon",        short: "WAGON",  mult: 1.05 },
-  ute:    { label: "Ute",          short: "UTE",    mult: 1.12 },
+  hatch:  { label: "3-door hatch",   short: "HATCH",  mult: 1.0 },
+  estate: { label: "Estate",         short: "ESTATE", mult: 1.06 },
+  sedan:  { label: "4-door sedan",   short: "SEDAN",  mult: 1.0 },
+  wagon:  { label: "Wagon",          short: "WAGON",  mult: 1.05 },
+  ute:    { label: "Ute",            short: "UTE",    mult: 1.12 },
+  coupe:  { label: "Fastback coupe", short: "COUPE",  mult: 1.0 },
+  spider: { label: "Spider (open)",  short: "SPIDER", mult: 1.16 },
 };
 export const bodyOf = (c: { model: ModelId; body?: BodyId }): BodyId =>
-  c.body ?? (c.model === "meridian" ? "sedan" : "hatch");
+  c.body ?? (c.model === "meridian" ? "sedan" : c.model === "corsaro" ? "coupe" : "hatch");
 export interface TrimSpec {
   id: TrimId; model: ModelId; name: string; engine: string; hp: number; base: number; newPrice: number;
 }
@@ -55,6 +57,16 @@ export const MODELS: Record<ModelId, ModelSpec> = {
       { hex: "#3a7ca5", name: "Sorrento Blue" }, { hex: "#23252a", name: "Night Black" },
     ],
   },
+  corsaro: {
+    id: "corsaro", brand: "Corsaro", name: "Corsaro Sprint", years: "1980–1988",
+    trims: ["1300", "Sprint", "Trofeo"], bodies: ["coupe", "spider"],
+    colors: [
+      { hex: "#a3271d", name: "Rosso Monza" }, { hex: "#d9b23d", name: "Giallo Fly" },
+      { hex: "#4a6fa5", name: "Blu Pervinca" }, { hex: "#e8e6e0", name: "Bianco Avus" },
+      { hex: "#2e5339", name: "Verde Pino" }, { hex: "#23252a", name: "Nero Daytona" },
+      { hex: "#b9bec2", name: "Grigio Nardo" }, { hex: "#c25e2e", name: "Arancio Vega" },
+    ],
+  },
 };
 export const TRIMS: Record<TrimId, TrimSpec> = {
   S:         { id: "S",         model: "fuchs",    name: "Fuchs 110 S",          engine: "1.0 carb", hp: 40,  base: 3200, newPrice: 9400 },
@@ -63,11 +75,15 @@ export const TRIMS: Record<TrimId, TrimSpec> = {
   LX:        { id: "LX",        model: "meridian", name: "Meridian 390 LX",        engine: "3.9 carb", hp: 118, base: 4600, newPrice: 19800 },
   Executive: { id: "Executive", model: "meridian", name: "Meridian 390 Executive", engine: "3.9 EFI",  hp: 128, base: 5700, newPrice: 24900 },
   Regent:    { id: "Regent",    model: "meridian", name: "Meridian 390 Regent",    engine: "3.9 EFI",  hp: 139, base: 7200, newPrice: 30400 },
+  "1300":    { id: "1300",      model: "corsaro",  name: "Corsaro 1300",           engine: "1.3 OHV",  hp: 65,  base: 3800, newPrice: 12800 },
+  Sprint:    { id: "Sprint",    model: "corsaro",  name: "Corsaro Sprint",         engine: "1.5 carb", hp: 82,  base: 4900, newPrice: 16900 },
+  Trofeo:    { id: "Trofeo",    model: "corsaro",  name: "Corsaro Sprint Trofeo",  engine: "1.6 twin-cam", hp: 105, base: 7600, newPrice: 23500 },
 };
 /** Flagship trims attract collectors. */
-export const isFlagship = (t: TrimId) => t === "GTi" || t === "Regent";
+export const isFlagship = (t: TrimId) => t === "GTi" || t === "Regent" || t === "Trofeo";
 export const TRIM_SHORT: Record<TrimId, string> = {
   S: "S", GL: "GL", GTi: "GTi", LX: "LX", Executive: "EXE", Regent: "REG",
+  "1300": "1300", Sprint: "SPR", Trofeo: "TRF",
 };
 
 export const SYSTEMS: { id: SystemId; label: string; weight: number }[] = [
@@ -578,18 +594,36 @@ const ARCH: Archetype[] = [
     priceF: [0.26, 0.36], pros: ["Pursuit-spec drivetrain", "Straight body"], cons: ["Led a hard life", "Hole in the headliner"], hidden: ["Coolant seep at the head gasket"],
     models: ["meridian"], kmRange: [200000, 350000],
   },
+  /* --- Corsaro-only archetypes (sporty RWD fastbacks) --- */
+  {
+    kind: "classified", title: "Weekend toy", sellers: ["Private collector", "Second-car sale", "Garage-kept classic"],
+    cond: { engine: [55, 78], structure: [60, 82], body: [55, 78], paint: [30, 55], interior: [50, 75], suspension: [40, 62], brakes: [38, 60], steering: [48, 70], electrical: [48, 70] },
+    priceF: [0.5, 0.62], pros: ["Barely driven", "Garage-kept", "Original paint patina"], cons: ["Sits for months at a time", "Perished seals"], hidden: ["Sticky brake caliper"],
+    models: ["corsaro"], kmRange: [30000, 110000],
+  },
+  {
+    kind: "junk", title: "Targa racer", sellers: ["Motorsport club sale", "Retired hillclimb car", "Track-day survivor"],
+    cond: { engine: [22, 48], structure: [42, 66], body: [30, 52], paint: [10, 30], interior: [8, 28], suspension: [22, 42], brakes: [18, 38], steering: [35, 58], electrical: [32, 52] },
+    priceF: [0.3, 0.42], pros: ["Roll cage history", "Straight, stiff shell"], cons: ["Competition wear throughout", "Stripped interior"], hidden: ["Cracked head from overheating"],
+    models: ["corsaro"], kmRange: [90000, 220000],
+  },
 ];
 
 function rollListing(id: number, r: () => number, kind: ListingKind, rep: number): Listing {
-  // model roll: Meridians are rarer on classifieds, common in junkyard rows (cheap big used sedans)
+  // model roll: Meridians dominate the junkyard rows (cheap big used sedans); Corsaros are the
+  // sporty niche — rarer in the dirt, a little more common among private classified sellers.
+  const corsaroP = kind === "junk" ? 0.16 : 0.24;
   const meridianP = kind === "junk" ? 0.42 : 0.22;
-  const model: ModelId = r() < meridianP ? "meridian" : "fuchs";
+  const mRoll = r();
+  const model: ModelId = mRoll < corsaroP ? "corsaro" : mRoll < corsaroP + meridianP ? "meridian" : "fuchs";
 
-  // body roll — wagons/estates are the practical finds, utes are the rare ones
+  // body roll — wagons/estates are the practical finds, utes & spiders are the rare ones
   const bRoll = r();
   const body: BodyId =
     model === "fuchs"
       ? (bRoll < 0.68 ? "hatch" : "estate")
+      : model === "corsaro"
+      ? (bRoll < 0.72 ? "coupe" : "spider")
       : (bRoll < 0.55 ? "sedan" : bRoll < 0.82 ? "wagon" : "ute");
 
   const pool = ARCH.filter((a) => a.kind === kind && (!a.models || a.models.includes(model)));
@@ -600,13 +634,18 @@ function rollListing(id: number, r: () => number, kind: ListingKind, rep: number
   if (model === "fuchs") {
     const gtiP = 0.12 + Math.min(0.13, rep / 500);
     trim = trimRoll < gtiP ? "GTi" : trimRoll < gtiP + 0.35 ? "GL" : "S";
+  } else if (model === "corsaro") {
+    const trofeoP = 0.12 + Math.min(0.1, rep / 600);
+    trim = trimRoll < trofeoP ? "Trofeo" : trimRoll < trofeoP + 0.42 ? "Sprint" : "1300";
   } else {
     const regentP = 0.14 + Math.min(0.12, rep / 500);
     trim = trimRoll < regentP ? "Regent" : trimRoll < regentP + 0.4 ? "Executive" : "LX";
   }
-  const year = ri(r, model === "fuchs" ? 1981 : 1983, model === "fuchs" ? 1989 : 1990);
+  const yrs: Record<ModelId, [number, number]> = { fuchs: [1981, 1989], meridian: [1983, 1990], corsaro: [1980, 1988] };
+  const year = ri(r, yrs[model][0], yrs[model][1]);
   let km = kind === "junk" ? rnd(r, 60000, 190000) : rnd(r, 45000, 260000);
   if (model === "meridian") km = kind === "junk" ? rnd(r, 90000, 260000) : rnd(r, 70000, 240000); // sixes rack up miles
+  if (model === "corsaro") km = kind === "junk" ? rnd(r, 70000, 200000) : rnd(r, 25000, 150000); // sporty cars sit in garages
   if (a.title === "Barn find") km = ri(r, 28, 84) * 1000;
   if (a.kmRange) km = rnd(r, a.kmRange[0], a.kmRange[1]);
   km = Math.round(km / 100) * 100;
@@ -619,11 +658,14 @@ function rollListing(id: number, r: () => number, kind: ListingKind, rep: number
     cond[s.id] = clamp(Math.round(rnd(r, range[0], range[1]) + repBonus * 0.4), 4, 92);
   }
   const options: Car["options"] = {
-    sunroof: model === "meridian" ? trim !== "LX" && r() < 0.45 : r() < 0.25,
-    alloys: trim === "GTi" || trim === "Regent" ? true : model === "meridian" ? trim === "Executive" ? r() < 0.6 : r() < 0.12 : r() < 0.18,
-    metallic: r() < (model === "meridian" ? 0.55 : 0.3), // Meridian metallics were the norm
-    sports: trim === "GTi" ? true : trim === "Regent" ? r() < 0.55 : r() < 0.12,
-    radio: r() < (model === "meridian" ? 0.8 : 0.5),
+    sunroof: model === "corsaro" ? body === "coupe" && r() < 0.3 : model === "meridian" ? trim !== "LX" && r() < 0.45 : r() < 0.25,
+    alloys: trim === "GTi" || trim === "Regent" || trim === "Trofeo" ? true
+      : model === "meridian" ? (trim === "Executive" ? r() < 0.6 : r() < 0.12)
+      : model === "corsaro" ? (trim === "Sprint" ? r() < 0.35 : r() < 0.1)
+      : r() < 0.18,
+    metallic: r() < (model === "meridian" ? 0.55 : model === "corsaro" ? 0.35 : 0.3),
+    sports: trim === "GTi" || trim === "Trofeo" ? true : trim === "Regent" ? r() < 0.55 : trim === "Sprint" ? r() < 0.3 : r() < 0.12,
+    radio: r() < (model === "meridian" ? 0.8 : model === "corsaro" ? 0.6 : 0.5),
   };
   const fake: Car = {
     id: -1, model, body, trim, year, colorHex: color.hex, colorName: color.name, km, engineKm: km,

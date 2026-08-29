@@ -129,12 +129,61 @@ const MERIDIAN_UTE = [
   "..bbbbbbbbbb..",
 ];
 
+/* Corsaro Sprint — low, wide, raked fastback coupe. Big rear glass. */
+const CORSARO_COUPE = [
+  "....bbbbbb....",
+  "...bbbbbbbb...",
+  "..bhbbbbbbhb..",
+  ".bbbbggggbbbb.",
+  "k.bbwwwwwwbb.k",
+  "k.bbwwwwwwbb.k",
+  "m.bbbbbbbbbb.m",
+  ".xbbbbbbbbbbx.",
+  ".xbbbbssssbbx.",
+  ".xbbbbbbbbbbx.",
+  ".xbbbbbbbbbbx.",
+  ".xbbwwwwwwbbx.",
+  ".xbbwwwwwwbbx.",
+  ".xbbwwwwwwbbx.",
+  "k.xbwwwwwwbx.k",
+  "k.bbtbbbbtbb.k",
+  ".bbbbbbbbbbbb.",
+  "..bbbbbbbbbb..",
+  "...bbbbbbbb...",
+];
+
+/* Corsaro Spider — open cockpit (o), folded soft top stacked behind the seats (f). */
+const CORSARO_SPIDER = [
+  "....bbbbbb....",
+  "...bbbbbbbb...",
+  "..bhbbbbbbhb..",
+  ".bbbbggggbbbb.",
+  "k.bbwwwwwwbb.k",
+  "k.bbwwwwwwbb.k",
+  "m.bbbbbbbbbb.m",
+  ".xbbwwwwwwbbx.",
+  ".xbboooooobbx.",
+  ".xbboooooobbx.",
+  ".xbboooooobbx.",
+  ".xbboooooobbx.",
+  ".xbbffffffbbx.",
+  ".xbbffffffbbx.",
+  ".xbbbbbbbbbbx.",
+  "k.bbbbbbbbbb.k",
+  "k.bbtbbbbtbb.k",
+  ".bbbbbbbbbbbb.",
+  "..bbbbbbbbbb..",
+  "...bbbbbbbb...",
+];
+
 const GRIDS: Record<BodyId, string[]> = {
   hatch: FUCHS_HATCH,
   estate: FUCHS_ESTATE,
   sedan: MERIDIAN_SEDAN,
   wagon: MERIDIAN_WAGON,
   ute: MERIDIAN_UTE,
+  coupe: CORSARO_COUPE,
+  spider: CORSARO_SPIDER,
 };
 
 const RUST2 = new Set(["7,2", "3,14", "10,9", "5,17", "11,11", "2,16", "7,19"]);
@@ -158,8 +207,9 @@ export function CarTop({ color, alloys, sunroof, gti, rust = 0.3, size = 58, mod
       case "e": return "#14161a";
       case "k": return alloys ? "#454b52" : "#17191c";
       case "s": return sunroof ? "#1a2026" : color;
-      case "x": return gti ? "#a3271d" : color;
+      case "x": return gti ? (model === "corsaro" ? "#c9a227" : "#a3271d") : color;
       case "d": return gti ? "#23252a" : color;
+      case "f": return "#23252a";
       case "r": {
         if (rust > 0.42) return "#6b3f22";
         if (rust > 0.22 && RUST2.has(`${c},${r}`)) return "#7a4522";

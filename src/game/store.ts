@@ -6,7 +6,7 @@ import {
   CAR_L, CAR_W, DOOR_W, GARAGES, STATION_DEFS, TASKS, taskById,
   bayAnchor, clamp, computeQuality, fmt, mulberry32, ri, rollCandidates,
   rollListings, skillFor, stationRect, rectsHit, stripValue, valueOf, workSpeed,
-  sellFraction, HIDDEN_FIX, defaultFlags, plate,
+  sellFraction, HIDDEN_FIX, defaultFlags, plate, bodyOf,
 } from "./data";
 
 const MIN_PER_SEC = 10; // game minutes per real second at 1x
@@ -250,7 +250,7 @@ export const useGame = create<Store>()((set, get) => {
         const data = JSON.parse(raw);
         set({ ...initState(), ...data, started: true, speed: 1, youJob: null, cars: (data.cars as Car[]).map((c) => {
           const model = ((c.model as string) === "falcon" ? "meridian" : c.model) ?? "fuchs";
-          return { ...c, model, body: c.body ?? (model === "meridian" ? "sedan" : "hatch") };
+          return { ...c, model, body: c.body ?? bodyOf({ model }) };
         }), spots: ((data.spots?.length ? data.spots : GARAGES[data.garageLevel].spots) as [number, number][]).map((p) => [p[0], p[1]] as [number, number]), toasts: [{ id: toastId++, kind: "info", text: `Welcome back — day ${data.day}, ${fmt(data.cash)} in the till.` }], placing: null, movingStation: null, layoutMode: false, movingSpot: null, modal: null, selCar: null, selStation: null });
         return true;
       } catch {

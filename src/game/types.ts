@@ -1,6 +1,6 @@
-export type ModelId = "fuchs" | "meridian";
-export type TrimId = "S" | "GL" | "GTi" | "LX" | "Executive" | "Regent";
-export type BodyId = "hatch" | "estate" | "sedan" | "wagon" | "ute";
+export type ModelId = "fuchs" | "meridian" | "corsaro";
+export type TrimId = "S" | "GL" | "GTi" | "LX" | "Executive" | "Regent" | "1300" | "Sprint" | "Trofeo";
+export type BodyId = "hatch" | "estate" | "sedan" | "wagon" | "ute" | "coupe" | "spider";
 
 export type SystemId =
   | "engine" | "structure" | "body" | "paint" | "suspension"

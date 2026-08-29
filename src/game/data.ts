@@ -148,6 +148,25 @@ export function stripValue(c: Car): number {
   return Math.round(out / 5) * 5;
 }
 
+/**
+ * How hard the market discounts a car in its *as-is* state. Sellers price in the
+ * defects (seized engine, non-runner, rotten shell, stripped interior); buyers do
+ * the same — so reselling without fixing can never beat actually fixing.
+ */
+export function asIsFactor(c: Car): number {
+  let p = 0;
+  if (!c.flags.runs) p += 0.45;
+  if (c.flags.seized) p += 0.15;
+  if (!c.flags.engineIn) p += 0.25;
+  if (c.cond.structure < 30) p += 0.18;
+  if (c.cond.body < 30) p += 0.1;
+  if (c.cond.paint < 20) p += 0.05;
+  if (c.flags.interiorOut) p += 0.1;
+  if (c.flags.glassOut) p += 0.08;
+  if (c.flags.wheelsOff) p += 0.06;
+  return clamp(1 - p, 0.25, 1);
+}
+
 /* ---------- Quality & speed ---------- */
 export function computeQuality(skill: number, tier: number | null, trait: Staff["trait"]): number {
   const t = trait === "careful" ? 8 : trait === "slow" ? -5 : 0;

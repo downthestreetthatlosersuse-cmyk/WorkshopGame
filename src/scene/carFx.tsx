@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import type { Car } from "../game/types";
 
 /** Paint material state by restoration stage — shared by all car bodies. */
@@ -26,8 +27,14 @@ export function CarRustSpots({ car, spots }: { car: Car; spots: RustSpotDef[] })
         const intensity = raw * (0.55 + k * 0.6);
         if (intensity < 0.14) return null;
         const flat = sp.flat || sp.p[1] < 0.12;
+        // orient the blotch toward the panel it sits on so it reads from any camera angle
+        const rot: [number, number, number] = flat
+          ? [-Math.PI / 2, 0, 0]
+          : Math.abs(sp.p[0]) >= Math.abs(sp.p[2])
+            ? [0, Math.PI / 2, 0]
+            : [0, 0, 0];
         return (
-          <mesh key={i} position={sp.p} rotation={flat ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}>
+          <mesh key={i} position={sp.p} rotation={rot}>
             <circleGeometry args={[sp.s * (0.45 + intensity * 0.75), 7]} />
             <meshStandardMaterial
               color={k > 0.5 ? "#5f3a1e" : "#7a4522"}
@@ -36,6 +43,7 @@ export function CarRustSpots({ car, spots }: { car: Car; spots: RustSpotDef[] })
               opacity={Math.min(0.92, intensity * 1.2)}
               polygonOffset
               polygonOffsetFactor={-1}
+              side={THREE.DoubleSide}
             />
           </mesh>
         );
@@ -159,19 +167,19 @@ export function EngineBay({ car, z, len, y = 0.56, h = 0.3 }: { car: Car; z: num
 }
 
 /** Selection / working ground rings. */
-export function GroundRings({ selected, running }: { selected: boolean; running: boolean }) {
+export function GroundRings({ selected, running, r = 2.0 }: { selected: boolean; running: boolean; r?: number }) {
   if (!selected && !running) return null;
   return (
     <>
       {selected && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
-          <ringGeometry args={[2.0, 2.14, 44]} />
+          <ringGeometry args={[r, r + 0.14, 44]} />
           <meshBasicMaterial color="#f5a524" transparent opacity={0.9} depthWrite={false} />
         </mesh>
       )}
       {running && !selected && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
-          <ringGeometry args={[2.0, 2.1, 44]} />
+          <ringGeometry args={[r, r + 0.1, 44]} />
           <meshBasicMaterial color="#58b7c9" transparent opacity={0.65} depthWrite={false} />
         </mesh>
       )}

@@ -21,12 +21,12 @@ const RUST: RustSpotDef[] = [
   { p: [0.1, 0.06, -1.4], s: 0.38, zone: "structure", flat: true },
   { p: [0.88, 0.45, -0.5], s: 0.28, zone: "structure" },
   { p: [-0.88, 0.47, 0.4], s: 0.24, zone: "structure" },
-  { p: [0.88, 0.42, -1.5], s: 0.24, zone: "structure" },
-  { p: [-0.88, 0.47, -1.1], s: 0.28, zone: "structure" },
-  { p: [-0.45, 0.78, 1.2], s: 0.24, zone: "body", flat: true },
-  { p: [0.4, 0.62, 2.06], s: 0.2, zone: "body" },
-  { p: [0.3, 1.22, -0.4], s: 0.22, zone: "body", flat: true },
-  { p: [-0.4, 0.9, -1.9], s: 0.2, zone: "body" },
+  { p: [0.93, 0.77, -1.35], s: 0.22, zone: "structure" },
+  { p: [-0.93, 0.77, -1.5], s: 0.24, zone: "structure" },
+  { p: [-0.45, 0.82, 1.2], s: 0.24, zone: "body", flat: true },   // hood top
+  { p: [0.4, 0.6, 2.04], s: 0.2, zone: "body" },                  // nose
+  { p: [0.3, 1.1, -0.4], s: 0.22, zone: "body", flat: true },     // roof
+  { p: [-0.4, 0.94, -2.03], s: 0.2, zone: "body" },               // ducktail face
 ];
 
 export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
@@ -97,10 +97,31 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
       </mesh>
 
       {/* main slab — low & wide */}
-      <mesh position={[0, 0.52, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.72, 0.46, 4.0]} />
+      <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.72, 0.42, 4.0]} />
         <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
       </mesh>
+
+      {/* rocker shadow line */}
+      <mesh position={[0, 0.33, 0]}>
+        <boxGeometry args={[1.66, 0.09, 3.8]} />
+        <meshStandardMaterial color="#101317" roughness={0.95} />
+      </mesh>
+
+      {/* front fender shoulders */}
+      {[-0.82, 0.82].map((x) => (
+        <mesh key={`ff${x}`} position={[x, 0.76, 1.3]} castShadow>
+          <boxGeometry args={[0.16, 0.12, 1.0]} />
+          <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+        </mesh>
+      ))}
+      {/* muscular rear haunches */}
+      {[-0.82, 0.82].map((x) => (
+        <mesh key={`rh${x}`} position={[x, 0.77, -1.35]} castShadow>
+          <boxGeometry args={[0.2, 0.16, 1.1]} />
+          <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+        </mesh>
+      ))}
 
       {/* bumpers — slim, sporty */}
       <mesh position={[0, 0.36, 2.0]}>
@@ -127,24 +148,36 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
       )}
 
       {/* hood */}
-      <group ref={hood} position={[0, 0.72, 0.5]}>
-        <mesh position={[0, 0.06, 0.62]} castShadow>
-          <boxGeometry args={[1.58, 0.13, 1.3]} />
+      <group ref={hood} position={[0, 0.7, 0.5]}>
+        <mesh position={[0, 0.055, 0.62]} castShadow>
+          <boxGeometry args={[1.58, 0.11, 1.3]} />
           <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
         </mesh>
         {trofeo && (
-          <mesh position={[0, 0.14, 0.62]}>
+          <mesh position={[0, 0.13, 0.62]}>
             <boxGeometry args={[0.4, 0.05, 0.5]} />
             <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
           </mesh>
         )}
       </group>
+      {/* nose wedge under the hood line */}
+      <mesh position={[0, 0.56, 1.88]}>
+        <boxGeometry args={[1.5, 0.24, 0.3]} />
+        <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+      </mesh>
+      {/* front splitter (Sprint / Trofeo) */}
+      {(sprint || trofeo) && (
+        <mesh position={[0, 0.27, 1.93]}>
+          <boxGeometry args={[1.62, 0.05, 0.34]} />
+          <meshStandardMaterial color="#14161a" roughness={0.7} />
+        </mesh>
+      )}
       {/* engine bay */}
-      <mesh position={[0, 0.66, 1.15]}>
-        <boxGeometry args={[1.46, 0.18, 1.1]} />
+      <mesh position={[0, 0.62, 1.15]}>
+        <boxGeometry args={[1.46, 0.16, 1.1]} />
         <meshStandardMaterial color="#14171b" roughness={0.95} />
       </mesh>
-      <EngineBay car={car} z={1.15} len={0.9} y={0.5} h={0.3} />
+      <EngineBay car={car} z={1.15} len={0.9} y={0.5} h={0.28} />
 
       {/* nose: slim grille + pop-up headlight buckets */}
       <mesh position={[0, 0.58, 2.02]}>
@@ -202,9 +235,9 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
             <boxGeometry args={[1.3, 0.2, 0.42]} />
             <meshStandardMaterial color="#23252a" roughness={0.8} />
           </mesh>
-          {/* windshield */}
-          <mesh position={[0, 0.95, 0.68]}>
-            <boxGeometry args={[1.34, 0.4, 0.07]} />
+          {/* raked speedster windshield */}
+          <mesh position={[0, 0.95, glass ? 0.68 : 0.64]} rotation={[-0.42, 0, 0]}>
+            <boxGeometry args={[1.34, 0.44, 0.07]} />
             <meshStandardMaterial color={glassCol} roughness={0.15} metalness={glass ? 0.6 : 0.1} />
           </mesh>
           {/* low rear deck */}
@@ -215,46 +248,55 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
         </>
       ) : (
         <>
-          {/* cabin block */}
-          <mesh position={[0, 0.97, -0.3]} castShadow>
-            <boxGeometry args={[1.5, 0.44, 2.1]} />
+          {/* cabin block — low coupe roofline */}
+          <mesh position={[0, 0.9, -0.3]} castShadow>
+            <boxGeometry args={[1.48, 0.38, 1.9]} />
             <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
           </mesh>
-          {/* fastback steps */}
-          <mesh position={[0, 0.97, -1.52]} castShadow>
-            <boxGeometry args={[1.5, 0.44, 0.26]} />
+          {/* fastback — four tapering steps into the ducktail */}
+          <mesh position={[0, 0.9, -1.4]} castShadow>
+            <boxGeometry args={[1.48, 0.38, 0.3]} />
             <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
           </mesh>
-          <mesh position={[0, 0.88, -1.86]} castShadow>
-            <boxGeometry args={[1.5, 0.28, 0.22]} />
+          <mesh position={[0, 0.85, -1.68]} castShadow>
+            <boxGeometry args={[1.48, 0.28, 0.3]} />
+            <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+          </mesh>
+          <mesh position={[0, 0.8, -1.9]}>
+            <boxGeometry args={[1.48, 0.2, 0.28]} />
+            <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+          </mesh>
+          {/* ducktail lip */}
+          <mesh position={[0, 0.94, -1.87]}>
+            <boxGeometry args={[1.4, 0.07, 0.3]} />
             <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
           </mesh>
           {/* roof extras */}
           {car.options.sunroof && (
-            <mesh position={[0, 1.21, -0.2]}>
+            <mesh position={[0, 1.11, -0.2]}>
               <boxGeometry args={[0.62, 0.03, 0.5]} />
               <meshStandardMaterial color="#1a2026" roughness={0.15} metalness={0.6} />
             </mesh>
           )}
           {trofeo && (
-            <mesh position={[0, 1.06, -1.72]}>
+            <mesh position={[0, 1.01, -1.78]}>
               <boxGeometry args={[1.3, 0.06, 0.24]} />
               <meshStandardMaterial color="#14161a" roughness={0.6} />
             </mesh>
           )}
-          {/* windows */}
-          <mesh position={[0, 1.02, glass ? 0.77 : 0.73]}>
-            <boxGeometry args={[1.34, 0.42, 0.08]} />
+          {/* steep raked windshield */}
+          <mesh position={[0, 0.96, glass ? 0.66 : 0.62]} rotation={[-0.52, 0, 0]}>
+            <boxGeometry args={[1.32, 0.56, 0.07]} />
             <meshStandardMaterial color={glassCol} roughness={0.15} metalness={glass ? 0.6 : 0.1} />
           </mesh>
-          {/* raked rear glass */}
-          <mesh position={[0, 0.98, -1.5]} rotation={[-0.55, 0, 0]}>
-            <boxGeometry args={[1.34, 0.5, 0.07]} />
+          {/* raked rear glass flowing into the fastback */}
+          <mesh position={[0, 0.99, -1.34]} rotation={[0.5, 0, 0]}>
+            <boxGeometry args={[1.32, 0.6, 0.07]} />
             <meshStandardMaterial color={glassCol} roughness={0.15} metalness={glass ? 0.6 : 0.1} />
           </mesh>
-          {[-0.765, 0.765].map((x) => (
-            <mesh key={x} position={[x, 1.0, -0.3]}>
-              <boxGeometry args={[0.07, 0.32, 1.9]} />
+          {[-0.755, 0.755].map((x) => (
+            <mesh key={x} position={[x, 0.94, -0.3]}>
+              <boxGeometry args={[0.07, 0.28, 1.7]} />
               <meshStandardMaterial color={glassCol} roughness={0.15} metalness={glass ? 0.6 : 0.1} />
             </mesh>
           ))}
@@ -277,7 +319,7 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
 
       {/* tail lights + exhaust */}
       {[-0.58, 0.58].map((x) => (
-        <mesh key={`t${x}`} position={[x, spider ? 0.9 : 0.78, -2.03]}>
+        <mesh key={`t${x}`} position={[x, spider ? 0.92 : 0.84, -2.05]}>
           <boxGeometry args={[0.34, 0.14, 0.06]} />
           <meshStandardMaterial color="#8c1f1a" roughness={0.3} emissive="#4a100d" emissiveIntensity={0.3} />
         </mesh>
@@ -291,7 +333,7 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
 
       {/* mirrors + door handles */}
       {[-0.92, 0.92].map((x) => (
-        <mesh key={`m${x}`} position={[x, spider ? 0.9 : 0.95, 0.6]}>
+        <mesh key={`m${x}`} position={[x, spider ? 0.9 : 0.88, 0.6]}>
           <boxGeometry args={[0.15, 0.09, 0.13]} />
           <meshStandardMaterial color="#1d2126" roughness={0.6} />
         </mesh>
@@ -336,7 +378,7 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
       <CarRustSpots car={car} spots={RUST} />
       <Sparks on={fx.weld} />
       <Mist on={fx.paint} color={car.flags.basecoat || car.flags.clearcoat ? "#dfe6ea" : "#c9cdd1"} />
-      <GroundRings selected={fx.selected} running={fx.running} />
+      <GroundRings selected={fx.selected} running={fx.running} r={2.15} />
     </group>
   );
 }

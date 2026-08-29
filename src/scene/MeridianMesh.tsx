@@ -28,10 +28,10 @@ const RUST: RustSpotDef[] = [
   { p: [0.92, 0.55, 1.7], s: 0.24, zone: "structure" },
   // panels (body)
   { p: [-0.45, 0.96, 1.6], s: 0.24, zone: "body", flat: true },   // hood top
-  { p: [0.4, 0.96, -1.75], s: 0.26, zone: "body", flat: true },   // trunk lid
+  { p: [0.4, 0.95, -1.75], s: 0.26, zone: "body", flat: true },   // trunk lid
   { p: [0.5, 0.6, 2.38], s: 0.22, zone: "body" },
   { p: [-0.55, 0.72, -2.38], s: 0.24, zone: "body" },
-  { p: [0.3, 1.33, -0.2], s: 0.22, zone: "body", flat: true },    // roof
+  { p: [0.3, 1.39, -0.2], s: 0.22, zone: "body", flat: true },    // roof
 ];
 const RUST_WAGON: RustSpotDef[] = [
   { p: [0.55, 0.9, -2.36], s: 0.24, zone: "body" },               // tailgate
@@ -111,6 +111,28 @@ export function MeridianMesh({ car, fx }: { car: Car; fx: CarFx }) {
         <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
       </mesh>
 
+      {/* rocker shadow line */}
+      <mesh position={[0, 0.36, 0]}>
+        <boxGeometry args={[1.74, 0.09, 4.5]} />
+        <meshStandardMaterial color="#101317" roughness={0.95} />
+      </mesh>
+
+      {/* front fender shoulders */}
+      {[-0.84, 0.84].map((x) => (
+        <mesh key={`ff${x}`} position={[x, 0.82, 1.55]} castShadow>
+          <boxGeometry args={[0.16, 0.16, 1.3]} />
+          <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+        </mesh>
+      ))}
+      {/* rear haunches (sedan & wagon only — the ute carries its bed sides) */}
+      {!ute &&
+        [-0.84, 0.84].map((x) => (
+          <mesh key={`rh${x}`} position={[x, 0.8, -1.55]} castShadow>
+            <boxGeometry args={[0.14, 0.12, 1.2]} />
+            <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+          </mesh>
+        ))}
+
       {/* bumpers */}
       <mesh position={[0, 0.38, 2.39]}>
         <boxGeometry args={[1.86, 0.15, 0.14]} />
@@ -187,7 +209,7 @@ export function MeridianMesh({ car, fx }: { car: Car; fx: CarFx }) {
                 <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
               </mesh>
               {[-0.58, 0.58].map((x) => (
-                <mesh key={`rail${x}`} position={[x, 1.35, -0.6]}>
+                <mesh key={`rail${x}`} position={[x, 1.42, -0.6]}>
                   <boxGeometry args={[0.05, 0.05, 3.6]} />
                   <meshStandardMaterial color="#14161a" roughness={0.6} />
                 </mesh>
@@ -202,29 +224,43 @@ export function MeridianMesh({ car, fx }: { car: Car; fx: CarFx }) {
         <boxGeometry args={[1.52, 0.5, ute ? 1.8 : wagon ? 2.8 : 2.3]} />
         <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
       </mesh>
+      {/* roof cap — hints the tumblehome taper */}
+      {!ute && (
+        <mesh position={[0, 1.345, wagon ? -0.5 : -0.1]}>
+          <boxGeometry args={[1.44, 0.07, wagon ? 2.5 : 2.1]} />
+          <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+        </mesh>
+      )}
+      {/* sedan trunk kick-up */}
+      {!wagon && !ute && (
+        <mesh position={[0, 0.93, -2.18]}>
+          <boxGeometry args={[1.5, 0.06, 0.28]} />
+          <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+        </mesh>
+      )}
       {/* Regent vinyl roof */}
-      {regent && (
-        <mesh position={[0, 1.32, -0.3]}>
+      {regent && !ute && (
+        <mesh position={[0, 1.39, -0.3]}>
           <boxGeometry args={[1.44, 0.04, 1.7]} />
           <meshStandardMaterial color="#23252a" roughness={0.8} />
         </mesh>
       )}
       {car.options.sunroof && !regent && (
-        <mesh position={[0, 1.32, 0.2]}>
+        <mesh position={[0, 1.39, 0.2]}>
           <boxGeometry args={[0.66, 0.03, 0.55]} />
           <meshStandardMaterial color="#1a2026" roughness={0.15} metalness={0.6} />
         </mesh>
       )}
 
-      {/* windows */}
+      {/* windows — raked windshield, formal sedan rear glass, upright wagon/ute */}
       {upmarket && (
-        <mesh position={[0, 1.04, glass ? 1.04 : 1.0]}>
-          <boxGeometry args={[1.44, 0.5, 0.02]} />
+        <mesh position={[0, 1.04, glass ? 1.02 : 0.98]} rotation={[-0.36, 0, 0]}>
+          <boxGeometry args={[1.44, 0.52, 0.02]} />
           <meshStandardMaterial color="#c9ced3" roughness={0.28} metalness={0.85} />
         </mesh>
       )}
-      <mesh position={[0, 1.04, glass ? 1.07 : 1.03]}>
-        <boxGeometry args={[1.36, 0.42, 0.08]} />
+      <mesh position={[0, 1.04, glass ? 1.06 : 1.02]} rotation={[-0.36, 0, 0]}>
+        <boxGeometry args={[1.36, 0.5, 0.07]} />
         <meshStandardMaterial color={glassCol} roughness={0.15} metalness={glass ? 0.6 : 0.1} />
       </mesh>
       {wagon ? (
@@ -238,8 +274,8 @@ export function MeridianMesh({ car, fx }: { car: Car; fx: CarFx }) {
           <meshStandardMaterial color={glassCol} roughness={0.15} metalness={glass ? 0.6 : 0.1} />
         </mesh>
       ) : (
-        <mesh position={[0, 1.03, glass ? -1.27 : -1.23]}>
-          <boxGeometry args={[1.36, 0.4, 0.08]} />
+        <mesh position={[0, 1.02, glass ? -1.28 : -1.24]} rotation={[0.4, 0, 0]}>
+          <boxGeometry args={[1.36, 0.48, 0.07]} />
           <meshStandardMaterial color={glassCol} roughness={0.15} metalness={glass ? 0.6 : 0.1} />
         </mesh>
       )}
@@ -330,7 +366,7 @@ export function MeridianMesh({ car, fx }: { car: Car; fx: CarFx }) {
       <CarRustSpots car={car} spots={wagon ? [...RUST, ...RUST_WAGON] : ute ? [...RUST, ...RUST_UTE] : RUST} />
       <Sparks on={fx.weld} />
       <Mist on={fx.paint} color={car.flags.basecoat || car.flags.clearcoat ? "#dfe6ea" : "#c9cdd1"} />
-      <GroundRings selected={fx.selected} running={fx.running} />
+      <GroundRings selected={fx.selected} running={fx.running} r={2.55} />
     </group>
   );
 }

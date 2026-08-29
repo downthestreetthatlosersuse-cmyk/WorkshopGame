@@ -1,6 +1,18 @@
 import * as THREE from "three";
 import type { Car } from "../game/types";
 
+/** Extrude a side-profile silhouette into a car body; u runs rear→front, mapped to +z. */
+export function extrudeBody(pts: [number, number][], width: number, len: number) {
+  const shape = new THREE.Shape();
+  shape.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, steps: 1 });
+  geo.rotateY(-Math.PI / 2);
+  geo.translate(width / 2, 0, -len / 2);
+  return geo;
+}
+
 /** Paint material state by restoration stage — shared by all car bodies. */
 export function paintState(car: Car): { color: string; rough: number; metal: number } {
   if (car.flags.primed && !car.flags.basecoat) return { color: "#9aa1a8", rough: 0.95, metal: 0.05 };

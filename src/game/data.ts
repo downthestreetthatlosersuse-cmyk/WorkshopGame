@@ -36,9 +36,9 @@ export const MODELS: Record<ModelId, ModelSpec> = {
       { hex: "#c25e2e", name: "Inca Orange" }, { hex: "#7a3b52", name: "Damson Violet" },
     ],
   },
-  falcon: {
-    id: "falcon", brand: "Ford", name: "Falcon", body: "4-door sedan", years: "1982–1990",
-    trims: ["GLi", "Fairmont", "Ghia"],
+  meridian: {
+    id: "meridian", brand: "Meridian", name: "Meridian 390", body: "4-door sedan", years: "1983–1990",
+    trims: ["LX", "Executive", "Regent"],
     colors: [
       { hex: "#e8eae7", name: "Arctic White" }, { hex: "#2e5d8f", name: "Reef Blue" },
       { hex: "#b9cfc2", name: "Cool Mint" }, { hex: "#cbb98f", name: "Champagne" },
@@ -48,17 +48,17 @@ export const MODELS: Record<ModelId, ModelSpec> = {
   },
 };
 export const TRIMS: Record<TrimId, TrimSpec> = {
-  S:        { id: "S",        model: "fuchs",  name: "Fuchs 110 S",               engine: "1.0 carb", hp: 40,  base: 3200, newPrice: 9400 },
-  GL:       { id: "GL",       model: "fuchs",  name: "Fuchs 110 GL",              engine: "1.2 carb", hp: 55,  base: 4200, newPrice: 11900 },
-  GTi:      { id: "GTi",      model: "fuchs",  name: "Fuchs 110 GTi",             engine: "1.3 inj.", hp: 72,  base: 6400, newPrice: 15600 },
-  GLi:      { id: "GLi",      model: "falcon", name: "Ford Falcon GLi",           engine: "3.9 EFI",  hp: 122, base: 4800, newPrice: 21400 },
-  Fairmont: { id: "Fairmont", model: "falcon", name: "Ford Falcon Fairmont",      engine: "3.9 EFI",  hp: 122, base: 5900, newPrice: 26900 },
-  Ghia:     { id: "Ghia",     model: "falcon", name: "Ford Falcon Fairmont Ghia", engine: "3.9 EFI",  hp: 137, base: 7400, newPrice: 31800 },
+  S:         { id: "S",         model: "fuchs",    name: "Fuchs 110 S",          engine: "1.0 carb", hp: 40,  base: 3200, newPrice: 9400 },
+  GL:        { id: "GL",        model: "fuchs",    name: "Fuchs 110 GL",         engine: "1.2 carb", hp: 55,  base: 4200, newPrice: 11900 },
+  GTi:       { id: "GTi",       model: "fuchs",    name: "Fuchs 110 GTi",        engine: "1.3 inj.", hp: 72,  base: 6400, newPrice: 15600 },
+  LX:        { id: "LX",        model: "meridian", name: "Meridian 390 LX",        engine: "3.9 carb", hp: 118, base: 4600, newPrice: 19800 },
+  Executive: { id: "Executive", model: "meridian", name: "Meridian 390 Executive", engine: "3.9 EFI",  hp: 128, base: 5700, newPrice: 24900 },
+  Regent:    { id: "Regent",    model: "meridian", name: "Meridian 390 Regent",    engine: "3.9 EFI",  hp: 139, base: 7200, newPrice: 30400 },
 };
 /** Flagship trims attract collectors. */
-export const isFlagship = (t: TrimId) => t === "GTi" || t === "Ghia";
+export const isFlagship = (t: TrimId) => t === "GTi" || t === "Regent";
 export const TRIM_SHORT: Record<TrimId, string> = {
-  S: "S", GL: "GL", GTi: "GTi", GLi: "GLi", Fairmont: "FMT", Ghia: "GHIA",
+  S: "S", GL: "GL", GTi: "GTi", LX: "LX", Executive: "EXE", Regent: "REG",
 };
 
 export const SYSTEMS: { id: SystemId; label: string; weight: number }[] = [
@@ -316,7 +316,7 @@ export const TASKS: TaskDef[] = [
     id: "carb", name: "Fuel system service", group: "quick", hours: 2.5, parts: 35, station: "bench", domain: "mech", once: true,
     visible: () => true,
     requires: (c) => (!F(c).engineIn ? "Engine not fitted" : F(c).seized ? "Engine is seized" : null),
-    apply: (c) => { bump(c, "engine", 9); return c.model === "falcon" || c.trim === "GTi" ? "Injection serviced." : "Carburettor rebuilt."; },
+    apply: (c) => { bump(c, "engine", 9); return c.model === "meridian" || c.trim === "GTi" ? "Injection serviced." : "Carburettor rebuilt."; },
   },
   {
     id: "pads", name: "Brake pads, front axle", group: "quick", hours: 2, parts: 40, station: "bench", domain: "mech", once: true,
@@ -566,31 +566,31 @@ const ARCH: Archetype[] = [
     priceF: [0.18, 0.26], pros: ["Cheap parts source", "Complete shell"], cons: ["Blown engine"], hidden: ["Rod knock, seized at 3 cylinders"],
     flags: { seized: true, runs: false },
   },
-  /* --- Falcon-only archetypes --- */
+  /* --- Meridian-only archetypes (big six-cylinder sedans) --- */
   {
     kind: "classified", title: "Ex-fleet taxi", sellers: ["Fleet disposal", "Taxi stand sale", "Company auction"],
     cond: { engine: [45, 72], structure: [45, 65], body: [40, 60], paint: [20, 40], interior: [15, 35], suspension: [25, 45], brakes: [25, 45], steering: [38, 58], electrical: [40, 60] },
     priceF: [0.34, 0.44], pros: ["The six just keeps going", "Full service history"], cons: ["300k+ on the clock", "Taxi-worn interior"], hidden: ["Sagged rear springs"],
-    models: ["falcon"], kmRange: [280000, 420000],
+    models: ["meridian"], kmRange: [280000, 420000],
   },
   {
-    kind: "classified", title: "Salt-free import", sellers: ["Aussie importer", "Container fresh", "Down-under classic"],
+    kind: "classified", title: "Sunbelt survivor", sellers: ["Dry-state import", "Coastal garage sale", "One-family car"],
     cond: { engine: [45, 68], structure: [62, 82], body: [58, 78], paint: [12, 32], interior: [40, 62], suspension: [35, 55], brakes: [35, 55], steering: [45, 65], electrical: [42, 62] },
-    priceF: [0.48, 0.6], pros: ["No winter salt — solid shell", "Original drivetrain"], cons: ["Sun-scorched paint", "Left-hand converted"], hidden: ["Sun-rotted parcel shelf"],
-    models: ["falcon"], kmRange: [90000, 210000],
+    priceF: [0.48, 0.6], pros: ["No winter salt — solid shell", "Original drivetrain"], cons: ["Sun-scorched paint", "Faded dash top"], hidden: ["Sun-rotted parcel shelf"],
+    models: ["meridian"], kmRange: [90000, 210000],
   },
   {
     kind: "junk", title: "Highway patrol car", sellers: ["Government auction", "Pursuit vehicle", "Impound sale"],
     cond: { engine: [30, 55], structure: [35, 55], body: [28, 48], paint: [15, 35], interior: [18, 38], suspension: [20, 40], brakes: [18, 38], steering: [35, 55], electrical: [30, 50] },
     priceF: [0.26, 0.36], pros: ["Pursuit-spec drivetrain", "Straight body"], cons: ["Led a hard life", "Hole in the headliner"], hidden: ["Coolant seep at the head gasket"],
-    models: ["falcon"], kmRange: [200000, 350000],
+    models: ["meridian"], kmRange: [200000, 350000],
   },
 ];
 
 function rollListing(id: number, r: () => number, kind: ListingKind, rep: number): Listing {
-  // model roll: Falcons are rarer on classifieds, common in junkyard rows (cheap big used sedans)
-  const falconP = kind === "junk" ? 0.42 : 0.22;
-  const model: ModelId = r() < falconP ? "falcon" : "fuchs";
+  // model roll: Meridians are rarer on classifieds, common in junkyard rows (cheap big used sedans)
+  const meridianP = kind === "junk" ? 0.42 : 0.22;
+  const model: ModelId = r() < meridianP ? "meridian" : "fuchs";
 
   const pool = ARCH.filter((a) => a.kind === kind && (!a.models || a.models.includes(model)));
   const a = pool[ri(r, 0, pool.length - 1)];
@@ -601,12 +601,12 @@ function rollListing(id: number, r: () => number, kind: ListingKind, rep: number
     const gtiP = 0.12 + Math.min(0.13, rep / 500);
     trim = trimRoll < gtiP ? "GTi" : trimRoll < gtiP + 0.35 ? "GL" : "S";
   } else {
-    const ghiaP = 0.14 + Math.min(0.12, rep / 500);
-    trim = trimRoll < ghiaP ? "Ghia" : trimRoll < ghiaP + 0.4 ? "Fairmont" : "GLi";
+    const regentP = 0.14 + Math.min(0.12, rep / 500);
+    trim = trimRoll < regentP ? "Regent" : trimRoll < regentP + 0.4 ? "Executive" : "LX";
   }
-  const year = ri(r, model === "fuchs" ? 1981 : 1982, model === "fuchs" ? 1989 : 1990);
+  const year = ri(r, model === "fuchs" ? 1981 : 1983, model === "fuchs" ? 1989 : 1990);
   let km = kind === "junk" ? rnd(r, 60000, 190000) : rnd(r, 45000, 260000);
-  if (model === "falcon") km = kind === "junk" ? rnd(r, 90000, 260000) : rnd(r, 70000, 240000); // sixes rack up miles
+  if (model === "meridian") km = kind === "junk" ? rnd(r, 90000, 260000) : rnd(r, 70000, 240000); // sixes rack up miles
   if (a.title === "Barn find") km = ri(r, 28, 84) * 1000;
   if (a.kmRange) km = rnd(r, a.kmRange[0], a.kmRange[1]);
   km = Math.round(km / 100) * 100;
@@ -619,11 +619,11 @@ function rollListing(id: number, r: () => number, kind: ListingKind, rep: number
     cond[s.id] = clamp(Math.round(rnd(r, range[0], range[1]) + repBonus * 0.4), 4, 92);
   }
   const options: Car["options"] = {
-    sunroof: model === "falcon" ? trim !== "GLi" && r() < 0.45 : r() < 0.25,
-    alloys: trim === "GTi" || trim === "Ghia" ? true : model === "falcon" ? trim === "Fairmont" ? r() < 0.6 : r() < 0.12 : r() < 0.18,
-    metallic: r() < (model === "falcon" ? 0.55 : 0.3), // Falcon metallics were the norm
-    sports: trim === "GTi" ? true : trim === "Ghia" ? r() < 0.55 : r() < 0.12,
-    radio: r() < (model === "falcon" ? 0.8 : 0.5),
+    sunroof: model === "meridian" ? trim !== "LX" && r() < 0.45 : r() < 0.25,
+    alloys: trim === "GTi" || trim === "Regent" ? true : model === "meridian" ? trim === "Executive" ? r() < 0.6 : r() < 0.12 : r() < 0.18,
+    metallic: r() < (model === "meridian" ? 0.55 : 0.3), // Meridian metallics were the norm
+    sports: trim === "GTi" ? true : trim === "Regent" ? r() < 0.55 : r() < 0.12,
+    radio: r() < (model === "meridian" ? 0.8 : 0.5),
   };
   const fake: Car = {
     id: -1, model, trim, year, colorHex: color.hex, colorName: color.name, km, engineKm: km,

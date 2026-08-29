@@ -120,9 +120,9 @@ export function SectionHead({ children }: { children: ReactNode }) {
 
 /* ---------- schematic top-view car (market cards) ---------- */
 export function CarTop({ color, alloys, sunroof, gti, rust = 0.3, size = 64, model = "fuchs" }: {
-  color: string; alloys: boolean; sunroof: boolean; gti: boolean; rust?: number; size?: number; model?: "fuchs" | "falcon";
+  color: string; alloys: boolean; sunroof: boolean; gti: boolean; rust?: number; size?: number; model?: "fuchs" | "meridian";
 }) {
-  if (model === "falcon") {
+  if (model === "meridian") {
     const rustSpots = rust > 0.15 ? (
       <g opacity={Math.min(0.85, rust)}>
         <ellipse cx="28" cy="200" rx="9" ry="15" fill="#6b3f22" />

@@ -40,7 +40,7 @@ export function MarketModal() {
 
       <div className="flex items-center gap-1.5 border-b border-line bg-panel px-3 py-1.5">
         <span className="text-[9px] uppercase tracking-[0.18em] text-fog">Model</span>
-        {([["all", "All"], ["fuchs", "Fuchs 110"], ["falcon", "Ford Falcon"]] as const).map(([k, label]) => (
+        {([["all", "All"], ["fuchs", "Fuchs 110"], ["meridian", "Meridian 390"]] as const).map(([k, label]) => (
           <button
             key={k}
             onClick={() => setModelFilter(k)}
@@ -61,7 +61,7 @@ export function MarketModal() {
           return (
             <div key={l.id} className="rise flex flex-col border border-line bg-panel2 transition-colors hover:border-amber/50">
               <div className="flex gap-3 p-2.5 pb-1.5">
-                <CarTop model={l.model} color={l.colorHex} alloys={l.options.alloys} sunroof={l.options.sunroof} gti={l.trim === "GTi"} rust={rust} size={l.model === "falcon" ? 50 : 58} />
+                <CarTop model={l.model} color={l.colorHex} alloys={l.options.alloys} sunroof={l.options.sunroof} gti={l.trim === "GTi"} rust={rust} size={l.model === "meridian" ? 50 : 58} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-[13px] font-bold text-snow">{trim.name}</span>

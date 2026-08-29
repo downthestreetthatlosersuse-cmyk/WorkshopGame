@@ -1,5 +1,5 @@
-export type ModelId = "fuchs" | "falcon";
-export type TrimId = "S" | "GL" | "GTi" | "GLi" | "Fairmont" | "Ghia";
+export type ModelId = "fuchs" | "meridian";
+export type TrimId = "S" | "GL" | "GTi" | "LX" | "Executive" | "Regent";
 
 export type SystemId =
   | "engine" | "structure" | "body" | "paint" | "suspension"

@@ -39,7 +39,7 @@ export function CarRail() {
               sel ? "border-amber bg-amber/10 shadow-[0_0_12px_rgba(245,165,36,.25)]" : "border-line2 bg-panel2 hover:border-fog"
             }`}
           >
-            <span className={`block h-[3px] w-full ${c.model === "falcon" ? "bg-cy" : "bg-amber/70"}`} />
+            <span className={`block h-[3px] w-full ${c.model === "meridian" ? "bg-cy" : "bg-amber/70"}`} />
             <span className="block h-[23px] w-full border-b border-black/30" style={{ background: c.colorHex }} />
             <span className="flex items-center justify-center gap-0.5 py-[3px]">
               <span className="font-display text-[9px] font-bold tracking-tight text-snow">{TRIM_SHORT[c.trim]}</span>

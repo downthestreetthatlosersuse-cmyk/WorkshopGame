@@ -40,7 +40,7 @@ export function TopBar() {
           <div className="flex h-8 w-8 items-center justify-center bg-amber font-display text-[15px] font-bold text-ink clip-btn">R</div>
           <div className="leading-none">
             <div className="font-display text-[15px] font-bold tracking-[0.12em] text-snow">RUSTLINE <span className="text-amber2">'92</span></div>
-            <div className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-fog">Fuchs & Falcon works</div>
+            <div className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-fog">Fuchs & Meridian works</div>
           </div>
         </div>
         {/* cash */}

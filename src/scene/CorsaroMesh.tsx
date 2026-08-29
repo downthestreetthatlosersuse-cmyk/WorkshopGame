@@ -32,6 +32,8 @@ const RUST: RustSpotDef[] = [
 export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
   const group = useRef<THREE.Group>(null);
   const hood = useRef<THREE.Group>(null);
+  const popL = useRef<THREE.Group>(null);
+  const popR = useRef<THREE.Group>(null);
   const liftY = useRef(0);
 
   useFrame((_, dt) => {
@@ -53,6 +55,12 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
       const target = car.flags.hoodOpen ? -1.0 : 0;
       hood.current.rotation.x += (target - hood.current.rotation.x) * (1 - Math.exp(-dt * 6));
     }
+
+    // pop-up headlights flip open when the car is the focus
+    const popTarget = fx.selected || fx.running ? -1.05 : 0;
+    const pk = 1 - Math.exp(-dt * 5);
+    if (popL.current) popL.current.rotation.x += (popTarget - popL.current.rotation.x) * pk;
+    if (popR.current) popR.current.rotation.x += (popTarget - popR.current.rotation.x) * pk;
   });
 
   const p = paintState(car);
@@ -62,8 +70,10 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
   const glass = !car.flags.glassOut;
   const glassCol = glass ? "#20262c" : "#0e1114";
   const wheelStyle = trofeo
-    ? (car.options.alloys ? ("turbine" as const) : ("cover" as const))
-    : car.options.alloys ? ("cover" as const) : ("steel" as const);
+    ? ("spoke" as const)
+    : sprint
+      ? (car.options.alloys ? ("spoke" as const) : ("steel" as const))
+      : car.options.alloys ? ("cover" as const) : ("steel" as const);
 
   return (
     <group
@@ -136,16 +146,34 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
       </mesh>
       <EngineBay car={car} z={1.15} len={0.9} y={0.5} h={0.3} />
 
-      {/* nose: slim grille, wide headlights */}
+      {/* nose: slim grille + pop-up headlight buckets */}
       <mesh position={[0, 0.58, 2.02]}>
         <boxGeometry args={[1.0, 0.14, 0.06]} />
         <meshStandardMaterial color="#22262b" roughness={0.5} metalness={0.3} />
       </mesh>
-      {[-0.6, 0.6].map((x) => (
-        <mesh key={x} position={[x, 0.6, 2.03]}>
-          <boxGeometry args={[0.38, 0.12, 0.06]} />
-          <meshStandardMaterial color="#e6e2d0" roughness={0.2} emissive="#5a5648" emissiveIntensity={0.2} />
-        </mesh>
+      {[-0.55, 0.55].map((x, i) => (
+        <group key={x}>
+          {/* dark bucket recess in the nose */}
+          <mesh position={[x, 0.72, 1.9]}>
+            <boxGeometry args={[0.34, 0.06, 0.24]} />
+            <meshStandardMaterial color="#101318" roughness={0.9} />
+          </mesh>
+          {/* hinged pop-up: lid + lamp, flips open when selected */}
+          <group ref={i === 0 ? popL : popR} position={[x, 0.76, 1.78]}>
+            <mesh position={[0, 0.0, 0.12]} castShadow>
+              <boxGeometry args={[0.32, 0.04, 0.24]} />
+              <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
+            </mesh>
+            <mesh position={[0, -0.045, 0.11]}>
+              <boxGeometry args={[0.28, 0.05, 0.22]} />
+              <meshStandardMaterial color="#1d2126" roughness={0.7} />
+            </mesh>
+            <mesh position={[0, -0.02, 0.23]}>
+              <boxGeometry args={[0.26, 0.1, 0.04]} />
+              <meshStandardMaterial color="#f2ead2" roughness={0.15} emissive="#8a815e" emissiveIntensity={fx.selected || fx.running ? 0.6 : 0.15} />
+            </mesh>
+          </group>
+        </group>
       ))}
       {[-0.84, 0.84].map((x) => (
         <mesh key={`i${x}`} position={[x, 0.5, 2.02]}>
@@ -254,10 +282,12 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
           <meshStandardMaterial color="#8c1f1a" roughness={0.3} emissive="#4a100d" emissiveIntensity={0.3} />
         </mesh>
       ))}
-      <mesh position={[0.5, 0.22, -2.06]}>
-        <boxGeometry args={[0.1, 0.07, 0.16]} />
-        <meshStandardMaterial color="#8b929b" roughness={0.35} metalness={0.8} />
-      </mesh>
+      {[-0.45, 0.45].map((x) => (
+        <mesh key={`e${x}`} position={[x, 0.22, -2.06]}>
+          <boxGeometry args={[0.1, 0.07, 0.16]} />
+          <meshStandardMaterial color="#8b929b" roughness={0.35} metalness={0.8} />
+        </mesh>
+      ))}
 
       {/* mirrors + door handles */}
       {[-0.92, 0.92].map((x) => (
@@ -272,6 +302,18 @@ export function CorsaroMesh({ car, fx }: { car: Car; fx: CarFx }) {
           <meshStandardMaterial color="#2c3036" roughness={0.4} metalness={0.5} />
         </mesh>
       ))}
+
+      {/* Trofeo flared wheel arches */}
+      {trofeo &&
+        !car.flags.wheelsOff &&
+        [1.38, -1.38].map((z) =>
+          [-0.88, 0.88].map((x) => (
+            <mesh key={`f${x}${z}`} position={[x, 0.56, z]}>
+              <boxGeometry args={[0.1, 0.12, 0.85]} />
+              <meshStandardMaterial color="#1a1d21" roughness={0.85} />
+            </mesh>
+          )),
+        )}
 
       {/* wheels — wide, low profile */}
       {!car.flags.wheelsOff ? (

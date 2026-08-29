@@ -153,14 +153,14 @@ export function CarMesh({ car, fx }: { car: Car; fx: CarFx }) {
         <meshStandardMaterial color={p.color} roughness={p.rough} metalness={p.metal} flatShading />
       </mesh>
 
-      {/* bumpers */}
-      <mesh position={[0, 0.38, 1.99]}>
-        <boxGeometry args={[1.76, 0.14, 0.14]} />
-        <meshStandardMaterial color="#2c3036" roughness={0.7} />
+      {/* chunky unpainted rubber bumpers — the utilitarian signature */}
+      <mesh position={[0, 0.4, 2.0]} castShadow>
+        <boxGeometry args={[1.8, 0.2, 0.2]} />
+        <meshStandardMaterial color="#23262b" roughness={0.95} />
       </mesh>
-      <mesh position={[0, 0.38, -1.99]}>
-        <boxGeometry args={[1.76, 0.14, 0.14]} />
-        <meshStandardMaterial color="#2c3036" roughness={0.7} />
+      <mesh position={[0, 0.4, -2.0]} castShadow>
+        <boxGeometry args={[1.8, 0.2, 0.2]} />
+        <meshStandardMaterial color="#23262b" roughness={0.95} />
       </mesh>
 
       {/* hood (hinged at cowl, lifts forward-up) */}

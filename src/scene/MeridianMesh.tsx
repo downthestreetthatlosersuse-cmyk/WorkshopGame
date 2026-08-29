@@ -217,6 +217,12 @@ export function MeridianMesh({ car, fx }: { car: Car; fx: CarFx }) {
       )}
 
       {/* windows */}
+      {upmarket && (
+        <mesh position={[0, 1.04, glass ? 1.04 : 1.0]}>
+          <boxGeometry args={[1.44, 0.5, 0.02]} />
+          <meshStandardMaterial color="#c9ced3" roughness={0.28} metalness={0.85} />
+        </mesh>
+      )}
       <mesh position={[0, 1.04, glass ? 1.07 : 1.03]}>
         <boxGeometry args={[1.36, 0.42, 0.08]} />
         <meshStandardMaterial color={glassCol} roughness={0.15} metalness={glass ? 0.6 : 0.1} />
@@ -255,6 +261,13 @@ export function MeridianMesh({ car, fx }: { car: Car; fx: CarFx }) {
         <boxGeometry args={[1.1, 0.2, 0.06]} />
         <meshStandardMaterial color="#22262b" roughness={0.5} metalness={0.3} />
       </mesh>
+      {/* vertical chrome grille slats */}
+      {[-0.44, -0.22, 0, 0.22, 0.44].map((x) => (
+        <mesh key={`s${x}`} position={[x, 0.6, 2.44]}>
+          <boxGeometry args={[0.045, 0.17, 0.02]} />
+          <meshStandardMaterial color={upmarket ? "#c9ced3" : "#8f959c"} roughness={0.3} metalness={0.75} />
+        </mesh>
+      ))}
       {[-0.62, 0.62].map((x) => (
         <mesh key={x} position={[x, 0.62, 2.41]}>
           <boxGeometry args={[0.4, 0.14, 0.07]} />

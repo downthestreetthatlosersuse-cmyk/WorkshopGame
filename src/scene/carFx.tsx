@@ -45,7 +45,7 @@ export function CarRustSpots({ car, spots }: { car: Car; spots: RustSpotDef[] })
 }
 
 /** Chunky low-poly wheel — 8-sided cylinder reads as voxel against the box bodies. */
-export function VoxelWheel({ x, z, y, r, style }: { x: number; z: number; y: number; r: number; style: "steel" | "cover" | "turbine" }) {
+export function VoxelWheel({ x, z, y, r, style }: { x: number; z: number; y: number; r: number; style: "steel" | "cover" | "turbine" | "spoke" }) {
   return (
     <group position={[x, y, z]} rotation={[0, 0, Math.PI / 2]}>
       <mesh castShadow>
@@ -85,6 +85,31 @@ export function VoxelWheel({ x, z, y, r, style }: { x: number; z: number; y: num
           <mesh>
             <cylinderGeometry args={[r * 0.14, r * 0.14, 0.25, 8]} />
             <meshStandardMaterial color="#c9ced3" roughness={0.25} metalness={0.85} flatShading />
+          </mesh>
+        </>
+      )}
+      {style === "spoke" && (
+        <>
+          {/* thin outer rim */}
+          <mesh>
+            <cylinderGeometry args={[r * 0.68, r * 0.68, 0.19, 8]} />
+            <meshStandardMaterial color="#8f959c" roughness={0.3} metalness={0.7} flatShading />
+          </mesh>
+          {/* recessed dark face */}
+          <mesh>
+            <cylinderGeometry args={[r * 0.58, r * 0.58, 0.2, 8]} />
+            <meshStandardMaterial color="#2c3036" roughness={0.6} metalness={0.3} flatShading />
+          </mesh>
+          {/* four radial spokes */}
+          {[0, 1, 2, 3].map((i) => (
+            <mesh key={i} rotation={[0, (i * Math.PI) / 2 + Math.PI / 4, 0]}>
+              <boxGeometry args={[r * 1.18, 0.21, r * 0.16]} />
+              <meshStandardMaterial color="#a8aeb5" roughness={0.3} metalness={0.6} flatShading />
+            </mesh>
+          ))}
+          <mesh>
+            <cylinderGeometry args={[r * 0.13, r * 0.13, 0.24, 8]} />
+            <meshStandardMaterial color="#d9a427" roughness={0.3} metalness={0.6} flatShading />
           </mesh>
         </>
       )}

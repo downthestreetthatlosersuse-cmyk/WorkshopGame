@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGame } from "../game/store";
@@ -45,7 +45,7 @@ function CameraRig() {
 }
 
 /* ---------- textures ---------- */
-function makeFloorTexture(level: number): THREE.CanvasTexture {
+function makeFloorTexture(level: number, spots: [number, number][]): THREE.CanvasTexture {
   const g = GARAGES[level];
   const cv = document.createElement("canvas");
   cv.width = cv.height = 1024;
@@ -65,8 +65,8 @@ function makeFloorTexture(level: number): THREE.CanvasTexture {
   const tw = 1024 / g.w, th = 1024 / g.h;
   for (let i = 0; i <= g.w; i++) { ctx.beginPath(); ctx.moveTo(i * tw, 0); ctx.lineTo(i * tw, 1024); ctx.stroke(); }
   for (let j = 0; j <= g.h; j++) { ctx.beginPath(); ctx.moveTo(0, j * th); ctx.lineTo(1024, j * th); ctx.stroke(); }
-  // oil stains near spots
-  for (const s of g.spots) {
+  // oil stains near bays
+  for (const s of spots.length ? spots : g.spots) {
     ctx.fillStyle = "rgba(25,27,31,0.20)";
     ctx.beginPath();
     ctx.ellipse((s[0] / g.w) * 1024, (s[1] / g.h) * 1024, 60, 90, 0.3, 0, 7);
@@ -101,9 +101,9 @@ function makeBayTexture(): THREE.CanvasTexture {
 /* ---------- environment ---------- */
 function Garage() {
   const level = useGame((s) => s.garageLevel);
+  const spots = useGame((s) => s.spots);
   const g = GARAGES[level];
-  const floorTex = useMemo(() => makeFloorTexture(level), [level]);
-  const bayTex = useMemo(() => makeBayTexture(), []);
+  const floorTex = useMemo(() => makeFloorTexture(level, spots), [level, spots]);
   const H = 1.5;
 
   const walls: { p: [number, number, number]; s: [number, number, number] }[] = useMemo(() => {
@@ -136,13 +136,7 @@ function Garage() {
         <planeGeometry args={[g.w, g.h]} />
         <meshStandardMaterial map={floorTex} roughness={0.92} metalness={0.05} />
       </mesh>
-      {/* bay markings */}
-      {g.spots.map((s, i) => (
-        <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[s[0], 0.012, s[1]]}>
-          <planeGeometry args={[CAR_W + 0.35, CAR_L + 0.35]} />
-          <meshBasicMaterial map={bayTex} transparent opacity={0.85} depthWrite={false} />
-        </mesh>
-      ))}
+
       {/* walls */}
       {walls.map((w, i) => (
         <mesh key={i} position={w.p} castShadow receiveShadow>
@@ -176,6 +170,86 @@ function Garage() {
           </mesh>
         ))}
       </group>
+    </group>
+  );
+}
+
+/* ---------- parking bays (player-movable in layout mode) ---------- */
+function BayMarkings() {
+  const spots = useGame((s) => s.spots);
+  const layoutMode = useGame((s) => s.layoutMode);
+  const movingSpot = useGame((s) => s.movingSpot);
+  const selectSpot = useGame((s) => s.selectSpot);
+  const setSpotCursor = useGame((s) => s.setSpotCursor);
+  const bayTex = useMemo(() => makeBayTexture(), []);
+  const [hover, setHover] = useState<number | null>(null);
+
+  return (
+    <group>
+      {spots.map((sp, i) => {
+        const active = layoutMode && movingSpot === i;
+        const hot = layoutMode && (hover === i || active);
+        return (
+          <mesh
+            key={i}
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[sp[0], 0.012, sp[1]]}
+            onClick={(e) => {
+              if (!layoutMode) return;
+              if (e.delta > 6) return;
+              e.stopPropagation();
+              selectSpot(i);
+            }}
+            onPointerMove={(e) => {
+              if (layoutMode && movingSpot != null) {
+                e.stopPropagation();
+                setSpotCursor(e.point.x, e.point.z);
+              }
+            }}
+            onPointerOver={(e) => {
+              if (!layoutMode) return;
+              e.stopPropagation();
+              setHover(i);
+              document.body.style.cursor = "pointer";
+            }}
+            onPointerOut={() => {
+              setHover((h) => (h === i ? null : h));
+              if (layoutMode) document.body.style.cursor = "default";
+            }}
+          >
+            <planeGeometry args={[CAR_W + 0.35, CAR_L + 0.35]} />
+            <meshBasicMaterial
+              map={bayTex}
+              transparent
+              depthWrite={false}
+              opacity={active ? 0.3 : hot ? 1 : 0.85}
+              color={active ? "#58b7c9" : hot ? "#ffc95e" : "#ffffff"}
+            />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+function SpotGhost() {
+  const layoutMode = useGame((s) => s.layoutMode);
+  const movingSpot = useGame((s) => s.movingSpot);
+  const spotX = useGame((s) => s.spotX);
+  const spotZ = useGame((s) => s.spotZ);
+  const spotOk = useGame((s) => s.spotOk);
+  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.PlaneGeometry(CAR_W, CAR_L)), []);
+  if (!layoutMode || movingSpot == null) return null;
+  const col = spotOk ? "#4cc07d" : "#e05555";
+  return (
+    <group position={[spotX, 0.025, spotZ]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[CAR_W, CAR_L]} />
+        <meshBasicMaterial color={col} transparent opacity={0.15} depthWrite={false} />
+      </mesh>
+      <lineSegments geometry={edges} rotation={[-Math.PI / 2, 0, 0]}>
+        <lineBasicMaterial color={col} transparent opacity={0.9} />
+      </lineSegments>
     </group>
   );
 }
@@ -217,7 +291,6 @@ function Cars() {
 
 /* ---------- interaction floor ---------- */
 function Interaction() {
-  const placing = useGame((s) => s.placing);
   const level = useGame((s) => s.garageLevel);
   const g = GARAGES[level];
   const drag = useRef<{ px: number; py: number; tx: number; tz: number; moved: number } | null>(null);
@@ -252,12 +325,19 @@ function Interaction() {
         drag.current = { px: e.clientX, py: e.clientY, tx: cam.tx, tz: cam.tz, moved: 0 };
       }}
       onPointerMove={(e) => {
-        if (placing) useGame.getState().setPlaceCursor(e.point.x, e.point.z);
+        const st = useGame.getState();
+        if (st.placing) st.setPlaceCursor(e.point.x, e.point.z);
+        else if (st.layoutMode && st.movingSpot != null) st.setSpotCursor(e.point.x, e.point.z);
       }}
       onClick={(e) => {
         if (e.delta > 6) return;
         const s = useGame.getState();
         if (s.placing) { s.confirmPlace(); return; }
+        if (s.layoutMode) {
+          if (s.movingSpot != null) s.confirmSpot();
+          else s.selectSpot(null);
+          return;
+        }
         s.selectCar(null);
         s.selectStation(null);
       }}
@@ -272,6 +352,7 @@ function Interaction() {
 export default function GarageScene() {
   const stations = useGame((s) => s.stations);
   const selStation = useGame((s) => s.selStation);
+  const movingStation = useGame((s) => s.movingStation);
   const level = useGame((s) => s.garageLevel);
 
   // fit camera on garage change
@@ -306,12 +387,16 @@ export default function GarageScene() {
       />
       <directionalLight position={[-12, 14, -10]} intensity={0.25} color="#9db4c8" />
       <Garage />
-      {stations.map((st) => (
-        <StationMesh key={st.id} st={st} selected={selStation === st.id} />
-      ))}
+      <BayMarkings />
+      {stations.map((st) =>
+        st.id === movingStation ? null : (
+          <StationMesh key={st.id} st={st} selected={selStation === st.id} />
+        ),
+      )}
       <Cars />
       <Workers />
       <PlacementGhost />
+      <SpotGhost />
       <Interaction />
     </Canvas>
   );

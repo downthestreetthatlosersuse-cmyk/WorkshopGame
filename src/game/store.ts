@@ -26,10 +26,15 @@ export interface Actions {
   selectStation: (id: number | null) => void;
   openModal: (m: GameState["modal"]) => void;
   startPlacing: (def: StationDefId) => void;
+  startMoveStation: (id: number) => void;
   cancelPlacing: () => void;
   rotatePlacing: () => void;
   setPlaceCursor: (x: number, z: number) => void;
   confirmPlace: () => void;
+  toggleLayout: () => void;
+  selectSpot: (i: number | null) => void;
+  setSpotCursor: (x: number, z: number) => void;
+  confirmSpot: () => void;
   upgradeStation: (id: number) => void;
   sellStation: (id: number) => void;
   buyCar: (listingId: number) => void;
@@ -71,6 +76,8 @@ function initState(): GameState & { youJob: number | null } {
     stats: { bought: 0, sold: 0, profit: 0, jobsDone: 0 },
     selCar: null, selStation: null, modal: null,
     placing: null, placingRot: 0, placeX: 0, placeZ: 0, placeOk: false,
+    movingStation: null, layoutMode: false, movingSpot: null,
+    spotX: 0, spotZ: 0, spotOk: false, spots: [],
     toasts: [], nextId: 100, youJob: null,
   };
 }
@@ -100,9 +107,9 @@ export const useGame = create<Store>()((set, get) => {
     id === 0 ? "none" : s.staff.find((x) => x.id === id)?.trait ?? "none";
   const workerName = (s: Store, id: number) => (id === 0 ? "You" : s.staff.find((x) => x.id === id)?.name ?? "?");
 
-  const spotPos = (s: { garageLevel: number }, idx: number): [number, number] => {
+  const spotPos = (s: { garageLevel: number; spots: [number, number][] }, idx: number): [number, number] => {
     const g = GARAGES[s.garageLevel];
-    return g.spots[idx] ?? [g.w / 2, g.h / 2];
+    return s.spots[idx] ?? g.spots[idx] ?? [g.w / 2, g.h / 2];
   };
 
   const sendCarHome = (s: Store, car: Car) => {
@@ -224,6 +231,7 @@ export const useGame = create<Store>()((set, get) => {
       const base = initState();
       base.started = true;
       base.stations = bootStations(1);
+      base.spots = GARAGES[1].spots.map((p) => [p[0], p[1]] as [number, number]);
       base.candidates = rollCandidates(1, 5, base.nextId);
       base.nextId += 10;
       base.listings = rollListings(1, 5);
@@ -236,7 +244,7 @@ export const useGame = create<Store>()((set, get) => {
       if (!raw) return false;
       try {
         const data = JSON.parse(raw);
-        set({ ...initState(), ...data, started: true, speed: 1, youJob: null, toasts: [{ id: toastId++, kind: "info", text: `Welcome back — day ${data.day}, ${fmt(data.cash)} in the till.` }], placing: null, modal: null, selCar: null, selStation: null });
+        set({ ...initState(), ...data, started: true, speed: 1, youJob: null, spots: ((data.spots?.length ? data.spots : GARAGES[data.garageLevel].spots) as [number, number][]).map((p) => [p[0], p[1]] as [number, number]), toasts: [{ id: toastId++, kind: "info", text: `Welcome back — day ${data.day}, ${fmt(data.cash)} in the till.` }], placing: null, movingStation: null, layoutMode: false, movingSpot: null, modal: null, selCar: null, selStation: null });
         return true;
       } catch {
         return false;
@@ -258,9 +266,22 @@ export const useGame = create<Store>()((set, get) => {
       const d = STATION_DEFS[def];
       if (s.garageLevel < d.minLevel) { pushToast("bad", `${d.name} needs garage level ${d.minLevel}.`); return; }
       if (s.cash < d.cost) { pushToast("bad", `Need ${fmt(d.cost)} for ${d.name}.`); return; }
-      set({ placing: def, placingRot: 0, modal: null, selCar: null, selStation: null });
+      set({ placing: def, placingRot: 0, modal: null, selCar: null, selStation: null, movingStation: null, layoutMode: false, movingSpot: null });
     },
-    cancelPlacing: () => set({ placing: null }),
+    startMoveStation: (id) => {
+      const s = get();
+      const st = s.stations.find((x) => x.id === id);
+      if (!st) return;
+      const d = STATION_DEFS[st.def];
+      if (st.occupant != null) { pushToast("bad", "A car is docked here — finish its jobs first."); return; }
+      if (s.jobs.some((j) => j.stationId === id)) { pushToast("bad", "Jobs are queued for this station — cancel or finish them first."); return; }
+      set({
+        placing: st.def, movingStation: id, placingRot: st.rot, placeX: st.x, placeZ: st.z, placeOk: true,
+        layoutMode: false, movingSpot: null, modal: null, selCar: null, selStation: null,
+      });
+      pushToast("info", `${d.name} lifted — click to set it down, R rotates, Esc cancels.`);
+    },
+    cancelPlacing: () => set({ placing: null, movingStation: null }),
     rotatePlacing: () => set((s) => ({ placingRot: ((s.placingRot + 1) % 4) as 0 | 1 | 2 | 3 })),
     setPlaceCursor: (x, z) => {
       const s = get();
@@ -271,7 +292,9 @@ export const useGame = create<Store>()((set, get) => {
       const w = odd ? d.d : d.w, h = odd ? d.w : d.d;
       const px = clamp(Math.round(x - w / 2), 0, g.w - w);
       const pz = clamp(Math.round(z - h / 2), 0, g.h - h);
-      const ok = canPlaceHere(s, s.placing, px, pz, s.placingRot);
+      const ok = canPlaceHere(s, s.placing, px, pz, s.placingRot, {
+        spots: s.spots, excludeId: s.movingStation ?? undefined, cars: s.cars,
+      });
       set({ placeX: px, placeZ: pz, placeOk: ok });
     },
     confirmPlace: () => {
@@ -279,6 +302,16 @@ export const useGame = create<Store>()((set, get) => {
       if (!s.placing) return;
       const d = STATION_DEFS[s.placing];
       if (!s.placeOk) { pushToast("bad", "Can't build there — blocked or out of bounds."); return; }
+      // relocating an existing station — no money changes hands
+      if (s.movingStation != null) {
+        const mid = s.movingStation;
+        set({
+          stations: s.stations.map((x) => (x.id === mid ? { ...x, x: s.placeX, z: s.placeZ, rot: s.placingRot } : x)),
+          placing: null, movingStation: null, selStation: mid,
+        });
+        pushToast("ok", `${d.name} repositioned.`);
+        return;
+      }
       if (s.cash < d.cost) { pushToast("bad", `Need ${fmt(d.cost)}.`); return; }
       const st: PlacedStation = { id: s.nextId, def: s.placing, tier: 1, x: s.placeX, z: s.placeZ, rot: s.placingRot, occupant: null, invested: d.cost };
       s.ledger.push({ day: s.day, label: `Bought ${d.name}`, amt: -d.cost });
@@ -287,6 +320,40 @@ export const useGame = create<Store>()((set, get) => {
         placing: null, selStation: st.id,
       });
       pushToast("ok", `${d.name} installed. Click it to upgrade.`);
+    },
+
+    /* ---------- bay layout ---------- */
+    toggleLayout: () => {
+      const s = get();
+      if (s.layoutMode) { set({ layoutMode: false, movingSpot: null }); return; }
+      set({ layoutMode: true, movingSpot: null, placing: null, movingStation: null, modal: null, selCar: null, selStation: null });
+      pushToast("info", "Bay layout: click a marked bay, then click the floor to remark it.");
+    },
+    selectSpot: (i) => {
+      const s = get();
+      if (!s.layoutMode || i == null) { set({ movingSpot: null }); return; }
+      const p = s.spots[i];
+      if (!p) return;
+      set({ movingSpot: i, spotX: p[0], spotZ: p[1], spotOk: true });
+    },
+    setSpotCursor: (x, z) => {
+      const s = get();
+      if (!s.layoutMode || s.movingSpot == null) return;
+      const g = GARAGES[s.garageLevel];
+      const px = clamp(Math.round(x * 2) / 2, CAR_W / 2 + 0.35, g.w - CAR_W / 2 - 0.35);
+      const pz = clamp(Math.round(z * 2) / 2, CAR_L / 2 + 0.35, g.h - CAR_L / 2 - 0.35);
+      set({ spotX: px, spotZ: pz, spotOk: canSpotHere(s, px, pz, s.movingSpot) });
+    },
+    confirmSpot: () => {
+      const s = get();
+      if (!s.layoutMode || s.movingSpot == null) return;
+      if (!s.spotOk) { pushToast("bad", "Can't park there — blocked."); return; }
+      const idx = s.movingSpot;
+      const spots = s.spots.map((p, i) => (i === idx ? ([s.spotX, s.spotZ] as [number, number]) : p));
+      // a car resting in this bay drives over to the fresh marking
+      const cars = s.cars.map((c) => (c.spot === idx && c.dockedStation == null ? { ...c, tx: s.spotX, tz: s.spotZ } : c));
+      set({ spots, cars, movingSpot: null });
+      pushToast("ok", `Bay ${idx + 1} remarked — cars will use the new line.`);
     },
 
     upgradeStation: (id) => {
@@ -322,7 +389,7 @@ export const useGame = create<Store>()((set, get) => {
       if (s.cash < l.price) { pushToast("bad", `Not enough cash — need ${fmt(l.price)}.`); return; }
       const g = GARAGES[s.garageLevel];
       const taken = new Set(s.cars.map((c) => c.spot));
-      const free = g.spots.map((_, i) => i).filter((i) => !taken.has(i));
+      const free = s.spots.map((_, i) => i).filter((i) => !taken.has(i));
       if (!free.length) { pushToast("bad", "No parking space left. Sell a car or upgrade the garage."); return; }
       const spot = free[0];
       const car = makeCar(s.nextId, l, spot, spotPos(s, spot), g.w, g.h);
@@ -463,13 +530,14 @@ export const useGame = create<Store>()((set, get) => {
       if (s.rep < g.reqRep) { pushToast("bad", `Needs ${g.reqRep} reputation (you have ${s.rep}).`); return; }
       if (s.cash < g.upgradeCost) { pushToast("bad", `Move costs ${fmt(g.upgradeCost)}.`); return; }
       s.ledger.push({ day: s.day, label: `Moved to ${g.name}`, amt: -g.upgradeCost });
-      // retarget cars to (possibly shifted) spots
+      // new premises ship with the stock bay layout; retarget cars onto it
+      const spots = g.spots.map((p) => [p[0], p[1]] as [number, number]);
       const cars = s.cars.map((c) => {
-        const [x, z] = g.spots[c.spot] ?? [g.w / 2, g.h / 2];
+        const [x, z] = spots[c.spot] ?? [g.w / 2, g.h / 2];
         return { ...c, tx: x, tz: z };
       });
       const staff = s.staff.map((w, i) => ({ ...w, hz: g.h - 1.3 - Math.floor(i / 3) * 0.9 }));
-      set({ garageLevel: next, cash: s.cash - g.upgradeCost, cars, staff });
+      set({ garageLevel: next, cash: s.cash - g.upgradeCost, cars, staff, spots, layoutMode: false, movingSpot: null });
       pushToast("ok", `Moved into ${g.name} — ${g.spots.length} bays, rent ${fmt(g.rent)}/day.`);
     },
 
@@ -634,14 +702,15 @@ function snapshot(s: Store) {
     cash: s.cash, rep: s.rep, day: s.day, minutes: s.minutes, garageLevel: s.garageLevel,
     cars: s.cars, stations: s.stations, staff: s.staff, candidates: s.candidates,
     listings: s.listings, jobs: s.jobs, ledger: s.ledger.slice(-60), you: s.you,
-    stats: s.stats, nextId: s.nextId, hasSave: true,
+    stats: s.stats, nextId: s.nextId, spots: s.spots, hasSave: true,
   };
 }
 
 /* ---------- placement validation (pure) ---------- */
 export function canPlaceHere(
-  s: Pick<GameState, "stations" | "garageLevel" | "cash">,
+  s: Pick<GameState, "stations" | "garageLevel" | "cars">,
   def: StationDefId, x: number, z: number, rot: number,
+  opts: { spots?: [number, number][]; excludeId?: number; cars?: Car[] } = {},
 ): boolean {
   const d = STATION_DEFS[def];
   const g = GARAGES[s.garageLevel];
@@ -650,11 +719,42 @@ export function canPlaceHere(
   // door zone
   if (r.z + r.d > g.h - 1.8 && r.x < g.w / 2 + DOOR_W / 2 && r.x + r.w > g.w / 2 - DOOR_W / 2) return false;
   for (const st of s.stations) {
+    if (opts.excludeId != null && st.id === opts.excludeId) continue;
     const d2 = STATION_DEFS[st.def];
-    if (rectsHit(r, stationRect({ ...d2, w: d2.w, d: d2.d, x: st.x, z: st.z, rot: st.rot }), 0.15)) return false;
+    if (rectsHit(r, stationRect({ w: d2.w, d: d2.d, x: st.x, z: st.z, rot: st.rot }), 0.15)) return false;
   }
-  for (const spot of g.spots) {
+  for (const spot of opts.spots ?? g.spots) {
     if (rectsHit(r, { x: spot[0] - CAR_W / 2, z: spot[1] - CAR_L / 2, w: CAR_W, d: CAR_L }, 0.2)) return false;
+  }
+  // never drop equipment on a car
+  if (opts.cars) {
+    for (const c of opts.cars) {
+      const cx = clamp(c.x, r.x, r.x + r.w);
+      const cz = clamp(c.z, r.z, r.z + r.d);
+      if (Math.hypot(c.x - cx, c.z - cz) < 1.9) return false;
+    }
+  }
+  return true;
+}
+
+/** Can a parking bay be remarked with its center at (x, z)? */
+export function canSpotHere(
+  s: Pick<GameState, "stations" | "garageLevel" | "spots">,
+  x: number, z: number, excludeIdx: number,
+): boolean {
+  const g = GARAGES[s.garageLevel];
+  const r = { x: x - CAR_W / 2, z: z - CAR_L / 2, w: CAR_W, d: CAR_L };
+  if (r.x < 0.35 || r.z < 0.35 || r.x + r.w > g.w - 0.35 || r.z + r.d > g.h - 0.35) return false;
+  // keep the roller door clear
+  if (r.z + r.d > g.h - 1.6 && r.x < g.w / 2 + DOOR_W / 2 + 0.4 && r.x + r.w > g.w / 2 - DOOR_W / 2 - 0.4) return false;
+  for (const st of s.stations) {
+    const d2 = STATION_DEFS[st.def];
+    if (rectsHit(r, stationRect({ w: d2.w, d: d2.d, x: st.x, z: st.z, rot: st.rot }), 0.25)) return false;
+  }
+  for (let i = 0; i < s.spots.length; i++) {
+    if (i === excludeIdx) continue;
+    const sp = s.spots[i];
+    if (rectsHit(r, { x: sp[0] - CAR_W / 2, z: sp[1] - CAR_L / 2, w: CAR_W, d: CAR_L }, 0.5)) return false;
   }
   return true;
 }

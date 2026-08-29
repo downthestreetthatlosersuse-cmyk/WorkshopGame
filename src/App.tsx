@@ -80,6 +80,8 @@ export default function App() {
         else camApi.rotate();
       } else if (e.key === "Escape") {
         if (s.placing) s.cancelPlacing();
+        else if (s.movingSpot != null) s.selectSpot(null);
+        else if (s.layoutMode) s.toggleLayout();
         else if (s.modal) s.openModal(null);
         else if (s.selCar != null) s.selectCar(null);
         else if (s.selStation != null) s.selectStation(null);

@@ -153,6 +153,11 @@ export interface GameState {
   placing: StationDefId | null;
   placingRot: 0 | 1 | 2 | 3;
   placeX: number; placeZ: number; placeOk: boolean;
+  movingStation: number | null; // station id being relocated (reuses placing flow)
+  layoutMode: boolean;          // bay layout mode
+  movingSpot: number | null;    // index of bay being relocated
+  spotX: number; spotZ: number; spotOk: boolean;
+  spots: [number, number][];    // live parking bay centers (bay layout is player-editable)
   toasts: Toast[];
   nextId: number;
 }

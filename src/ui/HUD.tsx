@@ -18,7 +18,9 @@ export function TopBar() {
   const openModal = useGame((s) => s.openModal);
   const level = useGame((s) => s.garageLevel);
   const cars = useGame((s) => s.cars.length);
-  const spots = GARAGES[level].spots.length;
+  const spots = useGame((s) => s.spots.length);
+  const layoutMode = useGame((s) => s.layoutMode);
+  const toggleLayout = useGame((s) => s.toggleLayout);
 
   const NavBtn = ({ m, icon, label }: { m: "market" | "shop" | "garage"; icon: string; label: string }) => (
     <button
@@ -94,6 +96,15 @@ export function TopBar() {
           <NavBtn m="market" icon="cart" label="Market" />
           <NavBtn m="shop" icon="grid" label="Workshop" />
           <NavBtn m="garage" icon="users" label="Office" />
+          <button
+            onClick={toggleLayout}
+            title="Move parking bays around the floor"
+            className={`clip-btn flex items-center gap-1.5 border px-3 py-1.5 text-[12px] font-semibold uppercase tracking-wider transition-colors ${
+              layoutMode ? "border-cy bg-cy text-ink" : "border-line2 bg-panel2 text-snow hover:border-cy/70 hover:text-cy"
+            }`}
+          >
+            <I n="layout" size={14} /> Layout
+          </button>
         </div>
       </div>
     </div>
@@ -152,13 +163,16 @@ export function StationPopover() {
   const id = useGame((s) => s.selStation);
   const stations = useGame((s) => s.stations);
   const cash = useGame((s) => s.cash);
+  const jobs = useGame((s) => s.jobs);
   const upgradeStation = useGame((s) => s.upgradeStation);
   const sellStation = useGame((s) => s.sellStation);
+  const startMoveStation = useGame((s) => s.startMoveStation);
   const selectStation = useGame((s) => s.selectStation);
   const st = stations.find((x) => x.id === id);
   if (!st) return null;
   const def = STATION_DEFS[st.def];
   const upCost = st.tier < 3 ? def.upCost[st.tier] : null;
+  const moveBlocked = st.occupant != null || jobs.some((j) => j.stationId === st.id);
 
   return (
     <div className="pop-in pointer-events-auto absolute bottom-3 right-3 z-20 w-[300px] border border-line2 bg-panel/95 shadow-xl backdrop-blur-sm">
@@ -176,6 +190,15 @@ export function StationPopover() {
       <div className="flex items-center gap-1.5 border-t border-line px-3 py-2">
         <Btn small disabled={!upCost || cash < upCost} onClick={() => upgradeStation(st.id)} title={upCost ? `Upgrade for ${fmt(upCost)}` : "Max tier"}>
           <span className="flex items-center gap-1"><I n="up" size={11} /> {upCost ? `Tier ${st.tier + 1} · ${fmt(upCost)}` : "Max tier"}</span>
+        </Btn>
+        <Btn
+          small
+          kind="ghost"
+          disabled={moveBlocked}
+          onClick={() => startMoveStation(st.id)}
+          title={moveBlocked ? "Finish or cancel the jobs tied to this station first" : "Pick it up and set it down elsewhere — free"}
+        >
+          <span className="flex items-center gap-1"><I n="layout" size={11} /> Move</span>
         </Btn>
         <Btn small kind="danger" onClick={() => sellStation(st.id)} title="Sell for 60% of invested">
           Sell · {fmt(Math.round(st.invested * 0.6))}
@@ -207,19 +230,47 @@ export function PausedBanner() {
 
 export function PlacementHint() {
   const placing = useGame((s) => s.placing);
+  const movingStation = useGame((s) => s.movingStation);
+  const layoutMode = useGame((s) => s.layoutMode);
+  const movingSpot = useGame((s) => s.movingSpot);
   const cancelPlacing = useGame((s) => s.cancelPlacing);
   const rotatePlacing = useGame((s) => s.rotatePlacing);
-  if (!placing) return null;
-  const def = STATION_DEFS[placing];
-  return (
-    <div className="pointer-events-auto absolute bottom-3 left-1/2 z-30 -translate-x-1/2">
-      <div className="hazard flex items-center gap-3 border border-amber/60 bg-panel/95 px-4 py-2 shadow-xl backdrop-blur-sm">
-        <span className="font-display text-[12px] font-bold uppercase tracking-widest text-amber2">Placing {def.name}</span>
-        <button onClick={rotatePlacing} className="flex items-center gap-1 text-[11px] text-snow hover:text-amber2"><I n="rotate" size={13} /> Rotate (R)</button>
-        <button onClick={cancelPlacing} className="flex items-center gap-1 text-[11px] text-snow hover:text-bad"><I n="x" size={12} /> Cancel (Esc)</button>
+  const toggleLayout = useGame((s) => s.toggleLayout);
+  const selectSpot = useGame((s) => s.selectSpot);
+
+  if (placing) {
+    const def = STATION_DEFS[placing];
+    const moving = movingStation != null;
+    return (
+      <div className="pointer-events-auto absolute bottom-3 left-1/2 z-30 -translate-x-1/2">
+        <div className="hazard flex items-center gap-3 border border-amber/60 bg-panel/95 px-4 py-2 shadow-xl backdrop-blur-sm">
+          <span className="font-display text-[12px] font-bold uppercase tracking-widest text-amber2">
+            {moving ? "Moving" : "Placing"} {def.name}
+          </span>
+          <button onClick={rotatePlacing} className="flex items-center gap-1 text-[11px] text-snow hover:text-amber2"><I n="rotate" size={13} /> Rotate (R)</button>
+          <button onClick={cancelPlacing} className="flex items-center gap-1 text-[11px] text-snow hover:text-bad"><I n="x" size={12} /> Cancel (Esc)</button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
+
+  if (layoutMode) {
+    return (
+      <div className="pointer-events-auto absolute bottom-3 left-1/2 z-30 -translate-x-1/2">
+        <div className="hazard flex items-center gap-3 border border-cy/60 bg-panel/95 px-4 py-2 shadow-xl backdrop-blur-sm">
+          <span className="font-display text-[12px] font-bold uppercase tracking-widest text-cy">
+            {movingSpot != null ? "Remark bay — click the floor" : "Bay layout — click a marked bay"}
+          </span>
+          {movingSpot != null && (
+            <button onClick={() => selectSpot(null)} className="flex items-center gap-1 text-[11px] text-snow hover:text-amber2"><I n="x" size={12} /> Drop (Esc)</button>
+          )}
+          <button onClick={toggleLayout} className="flex items-center gap-1 text-[11px] text-snow hover:text-bad"><I n="check" size={12} /> Done (Esc)</button>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
 }
 
 

@@ -23,6 +23,7 @@ const PATHS: Record<string, string> = {
   hammer: "M14 4l6 6-2 2-6-6zM12 6L3 15l3 3 9-9",
   key: "M14 10a4 4 0 10-4 4m4-4l7-7m-7 7l-1.5 1.5M17 7l2 2",
   up: "M12 20V4m0 0l-6 6m6-6l6 6",
+  layout: "M12 4v16M4 12h16M12 4L9.5 6.5M12 4l2.5 2.5M12 20l-2.5-2.5M12 20l2.5-2.5M4 12l2.5-2.5M4 12l2.5 2.5M20 12l-2.5-2.5M20 12l-2.5 2.5",
 };
 export function I({ n, size = 15, className = "" }: { n: keyof typeof PATHS & string; size?: number; className?: string }) {
   return (

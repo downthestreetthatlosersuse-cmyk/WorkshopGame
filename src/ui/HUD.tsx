@@ -1,6 +1,7 @@
 import { useGame } from "../game/store";
 import { GARAGES, STATION_DEFS, taskById, fmt } from "../game/data";
-import { Btn, I, Tag } from "./Bits";
+import { Btn, CashBox, I, Tag } from "./Bits";
+import { camApi } from "../scene/GarageScene";
 
 function clock(mins: number) {
   const h = Math.floor(mins / 60), m = Math.floor(mins % 60);
@@ -17,8 +18,6 @@ export function TopBar() {
   const modal = useGame((s) => s.modal);
   const openModal = useGame((s) => s.openModal);
   const level = useGame((s) => s.garageLevel);
-  const cars = useGame((s) => s.cars.length);
-  const spots = useGame((s) => s.spots.length);
   const layoutMode = useGame((s) => s.layoutMode);
   const toggleLayout = useGame((s) => s.toggleLayout);
 
@@ -45,13 +44,7 @@ export function TopBar() {
           </div>
         </div>
         {/* cash */}
-        <div className="flex items-center gap-2 border-r border-line2 px-4">
-          <I n="cash" size={16} className={cash < 0 ? "text-bad" : "text-ok"} />
-          <div className="leading-none">
-            <div className={`num font-cond text-[21px] font-bold ${cash < 0 ? "text-bad" : "text-snow"}`}>{fmt(cash)}</div>
-            <div className="text-[9px] uppercase tracking-[0.18em] text-fog">Cash</div>
-          </div>
-        </div>
+        <CashBox cash={cash} big />
         {/* rep */}
         <div className="flex items-center gap-2 border-r border-line2 px-4" title="Reputation — unlocks buyers, staff and garage upgrades">
           <I n="rep" size={15} className="text-amber2" />
@@ -89,7 +82,7 @@ export function TopBar() {
           <I n="garage" size={16} className="text-amber2" />
           <div className="leading-none">
             <div className="font-display text-[12px] font-semibold uppercase tracking-wider text-snow">{GARAGES[level].name}</div>
-            <div className="mt-0.5 text-[10px] text-fog">{cars}/{spots} bays · rent {fmt(GARAGES[level].rent)}/day</div>
+            <div className="mt-0.5 text-[10px] text-fog">rent {fmt(GARAGES[level].rent)}/day</div>
           </div>
         </div>
         <div className="flex items-center gap-1.5 border-l border-line2 px-3">
@@ -124,25 +117,31 @@ export function JobTicker() {
   const queued = jobs.length - active.length;
   if (!jobs.length) return null;
 
+  const shown = active.slice(0, 3);
+  const hidden = active.length - shown.length;
   return (
-    <div className="pointer-events-auto absolute bottom-3 left-3 z-20 w-[300px] space-y-1.5">
-      {active.map((j) => {
+    <div className="pointer-events-auto absolute bottom-2.5 left-1/2 z-20 flex max-w-[64vw] -translate-x-1/2 items-stretch gap-1.5">
+      {shown.map((j) => {
         const car = cars.find((c) => c.id === j.carId);
         const task = taskById(j.taskId);
         const pct = Math.min(100, (j.progress / task.hours) * 100);
         return (
           <button
             key={j.id}
-            onClick={() => selectCar(j.carId)}
-            className="block w-full border border-line2 bg-panel/95 px-2.5 py-1.5 text-left shadow-lg backdrop-blur-sm transition-colors hover:border-amber/60"
+            onClick={() => {
+              selectCar(j.carId);
+              if (car) camApi.focus(car.x, car.z);
+            }}
+            className="block w-[228px] shrink-0 border border-line2 bg-panel/95 px-2.5 py-1.5 text-left shadow-lg backdrop-blur-sm transition-all hover:-translate-y-px hover:border-amber/60"
+            title="Open this car"
           >
             <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-snow">{task.name}</span>
-              <span className="num text-fog">{Math.floor(pct)}%</span>
+              <span className="truncate font-semibold text-snow">{task.name}</span>
+              <span className="num shrink-0 pl-1 text-fog">{Math.floor(pct)}%</span>
             </div>
             <div className="mt-0.5 flex items-center justify-between text-[10px] text-fog">
-              <span>{car?.plate} · {wName(j.workerId)}</span>
-              <span className="num">{j.progress.toFixed(1)}/{task.hours}h</span>
+              <span className="truncate">{car?.plate} · {wName(j.workerId)}</span>
+              <span className="num shrink-0 pl-1">{j.progress.toFixed(1)}/{task.hours}h</span>
             </div>
             <div className="mt-1 h-[5px] w-full overflow-hidden bg-ink">
               <div className={`h-full bg-amber transition-all duration-300 ${speed > 0 ? "bar-live" : ""}`} style={{ width: `${pct}%` }} />
@@ -150,9 +149,9 @@ export function JobTicker() {
           </button>
         );
       })}
-      {queued > 0 && (
-        <div className="border border-line bg-panel/80 px-2.5 py-1 text-[11px] text-fog backdrop-blur-sm">
-          +{queued} job{queued > 1 ? "s" : ""} queued
+      {(queued > 0 || hidden > 0) && (
+        <div className="flex items-center border border-line bg-panel/80 px-2.5 text-[11px] text-fog backdrop-blur-sm">
+          +{queued + hidden} more
         </div>
       )}
     </div>

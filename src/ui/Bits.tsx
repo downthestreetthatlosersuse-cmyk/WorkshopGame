@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useGame } from "../game/store";
+import { fmt } from "../game/data";
 import type { Toast } from "../game/types";
 
 /* ---------- icons ---------- */
@@ -156,6 +157,55 @@ export function CarTop({ color, alloys, sunroof, gti, rust = 0.3, size = 64 }: {
       {gti && <><rect x="40" y="16" width="8" height="180" fill="#a3271d" opacity="0.9" /><rect x="72" y="16" width="8" height="180" fill="#a3271d" opacity="0.9" /></>}
       {rustSpots}
     </svg>
+  );
+}
+
+/* ---------- live cash readout ---------- */
+export function CashBox({ cash, big }: { cash: number; big?: boolean }) {
+  const prev = useRef(cash);
+  const [flash, setFlash] = useState<"" | "cash-up" | "cash-down">("");
+  useEffect(() => {
+    if (cash === prev.current) return;
+    setFlash(cash > prev.current ? "cash-up" : "cash-down");
+    prev.current = cash;
+    const h = setTimeout(() => setFlash(""), 900);
+    return () => clearTimeout(h);
+  }, [cash]);
+  if (big) {
+    return (
+      <div className="flex items-center gap-2 border-r border-line2 px-4" title="Cash — flashes green on income, red on spend">
+        <I n="cash" size={16} className={cash < 0 ? "text-bad" : "text-ok"} />
+        <div className="leading-none">
+          <div className={`num font-cond text-[21px] font-bold ${cash < 0 ? "text-bad" : "text-snow"} ${flash}`}>{fmt(cash)}</div>
+          <div className="text-[9px] uppercase tracking-[0.18em] text-fog">Cash</div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <span className={`flex items-center gap-1 border border-line2 bg-panel2 px-2.5 py-1 ${flash}`}>
+      <I n="cash" size={13} className="text-amber" />
+      <span className="num text-[13px] font-bold text-snow">{fmt(cash)}</span>
+    </span>
+  );
+}
+
+/* ---------- tiny skill bars ---------- */
+export function SkillPips({ mech, body, paint }: { mech: number; body: number; paint: number }) {
+  const row = (label: string, v: number, col: string) => (
+    <span className="flex items-center gap-1" title={`${label} skill ${Math.round(v)}`}>
+      <span className="text-[9px] font-bold text-fog">{label}</span>
+      <span className="inline-block h-[5px] w-9 overflow-hidden border border-line/70 bg-ink">
+        <span className="block h-full transition-all duration-500" style={{ width: `${v}%`, background: col }} />
+      </span>
+    </span>
+  );
+  return (
+    <span className="flex items-center gap-2">
+      {row("M", mech, "#58b7c9")}
+      {row("B", body, "#e08f3c")}
+      {row("P", paint, "#c96a8a")}
+    </span>
   );
 }
 

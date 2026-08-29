@@ -3,6 +3,7 @@ import GarageScene, { camApi } from "./scene/GarageScene";
 import { useGame } from "./game/store";
 import { TopBar, JobTicker, StationPopover, PlacementHint, PausedBanner } from "./ui/HUD";
 import { CarPanel } from "./ui/CarPanel";
+import { CarRail } from "./ui/CarRail";
 import { MarketModal } from "./ui/MarketModal";
 import { ShopModal } from "./ui/ShopModal";
 import { GarageModal } from "./ui/GarageModal";
@@ -105,6 +106,7 @@ export default function App() {
       <JobTicker />
       <StationPopover />
       <PlacementHint />
+      <CarRail />
       <CarPanel />
       {modal === "market" && <MarketModal />}
       {modal === "shop" && <ShopModal />}

@@ -64,7 +64,12 @@ export function MarketModal() {
               <div className="mt-auto flex items-center justify-between border-t border-line px-2.5 py-2">
                 <div className="leading-tight">
                   <div className="num font-cond text-[19px] font-bold text-amber2">{fmt(l.price)}</div>
-                  <div className="num text-[10px] text-fog">worth ~{fmt(l.lo)}–{fmt(l.hi)}</div>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    <span className="num text-[10px] text-fog">sells ~{fmt(l.lo)}–{fmt(l.hi)}</span>
+                    <Tag tone={l.price < l.lo ? "ok" : l.price > l.hi ? "bad" : "fog"}>
+                      {l.price < l.lo ? "bargain" : l.price > l.hi ? "overpriced" : "fair ask"}
+                    </Tag>
+                  </div>
                 </div>
                 <Btn small disabled={!affordable || freeSpots <= 0} onClick={() => buyCar(l.id)} title={!affordable ? "Not enough cash" : freeSpots <= 0 ? "No free bay" : "Buy & deliver"}>
                   Buy

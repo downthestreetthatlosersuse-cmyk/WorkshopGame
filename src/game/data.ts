@@ -1,0 +1,555 @@
+import type {
+  Car, CarFlags, Listing, ListingKind, Staff, StationDefId, SystemId, TrimId,
+} from "./types";
+
+/* ---------- RNG ---------- */
+export function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export const rnd = (r: () => number, a: number, b: number) => a + r() * (b - a);
+export const ri = (r: () => number, a: number, b: number) => Math.round(rnd(r, a, b));
+export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export const fmt = (n: number) => `${Math.round(n).toLocaleString("de-DE")} DM`;
+
+/* ---------- The car: Fuchs 110 (1981–1989) ---------- */
+export interface TrimSpec {
+  id: TrimId; name: string; engine: string; hp: number; base: number; newPrice: number;
+}
+export const TRIMS: Record<TrimId, TrimSpec> = {
+  S:   { id: "S",   name: "Fuchs 110 S",   engine: "1.0 carb",  hp: 40, base: 2750, newPrice: 9400 },
+  GL:  { id: "GL",  name: "Fuchs 110 GL",  engine: "1.2 carb",  hp: 55, base: 3550, newPrice: 11900 },
+  GTi: { id: "GTi", name: "Fuchs 110 GTi", engine: "1.3 inj.",  hp: 72, base: 5450, newPrice: 15600 },
+};
+
+export const SYSTEMS: { id: SystemId; label: string; weight: number }[] = [
+  { id: "engine",     label: "Engine",     weight: 0.20 },
+  { id: "structure",  label: "Structure",  weight: 0.16 },
+  { id: "body",       label: "Body panels",weight: 0.13 },
+  { id: "paint",      label: "Paint",      weight: 0.13 },
+  { id: "interior",   label: "Interior",   weight: 0.10 },
+  { id: "suspension", label: "Suspension", weight: 0.08 },
+  { id: "electrical", label: "Electrical", weight: 0.08 },
+  { id: "brakes",     label: "Brakes",     weight: 0.07 },
+  { id: "steering",   label: "Steering",   weight: 0.05 },
+];
+
+export const COLORS: { hex: string; name: string }[] = [
+  { hex: "#d8dadc", name: "Alpine White" },
+  { hex: "#a62f24", name: "Mars Red" },
+  { hex: "#2f5d8a", name: "Kolibri Blue" },
+  { hex: "#b9bec2", name: "Atlas Silver" },
+  { hex: "#2e5339", name: "Forest Green" },
+  { hex: "#23252a", name: "Night Black" },
+  { hex: "#c25e2e", name: "Inca Orange" },
+  { hex: "#7a3b52", name: "Damson Violet" },
+];
+
+export const OPTION_DEFS: { key: keyof Car["options"]; label: string; add: number }[] = [
+  { key: "sunroof",  label: "Sliding sunroof", add: 140 },
+  { key: "alloys",   label: "Alloy wheels",    add: 210 },
+  { key: "metallic", label: "Metallic paint",  add: 160 },
+  { key: "sports",   label: "Sports seats",    add: 180 },
+  { key: "radio",    label: "Cassette radio",  add: 80 },
+];
+
+/* ---------- Garages ---------- */
+export interface GarageSpec {
+  name: string; w: number; h: number; rent: number;
+  spots: [number, number][]; upgradeCost: number; reqRep: number;
+}
+export const GARAGES: GarageSpec[] = [
+  { name: "Backyard lock-up", w: 0, h: 0, rent: 0, spots: [], upgradeCost: 0, reqRep: 0 },
+  {
+    name: "Yard lock-up", w: 10, h: 8, rent: 22,
+    spots: [[2.7, 3.6], [7.3, 3.6]], upgradeCost: 0, reqRep: 0,
+  },
+  {
+    name: "Rented workshop", w: 14, h: 10, rent: 75,
+    spots: [[2.7, 3.2], [7, 3.2], [11.3, 3.2], [11.4, 7.6]], upgradeCost: 3800, reqRep: 10,
+  },
+  {
+    name: "Proper workshop", w: 18, h: 12, rent: 190,
+    spots: [[2.7, 3.2], [7, 3.2], [11.3, 3.2], [15.2, 3.2], [15.2, 8.8]],
+    upgradeCost: 14500, reqRep: 30,
+  },
+  {
+    name: "Restoration hall", w: 22, h: 14, rent: 420,
+    spots: [[2.7, 3.2], [7, 3.2], [11.3, 3.2], [15.6, 3.2], [19.4, 3.2], [19.4, 8.6], [19.4, 12.4]],
+    upgradeCost: 39000, reqRep: 60,
+  },
+];
+export const DOOR_W = 4.4;
+export const CAR_W = 3.0;   // tiles
+export const CAR_L = 5.0;
+
+/* ---------- Stations ---------- */
+export interface StationDef {
+  id: StationDefId; name: string; w: number; d: number;
+  cost: number; minLevel: number; bay: boolean;
+  tiers: [string, string, string]; upCost: [number, number, number]; // [t1 incl, t2, t3]
+  desc: string;
+}
+export const STATION_DEFS: Record<StationDefId, StationDef> = {
+  bench:   { id: "bench",   name: "Tool bench",        w: 2, d: 1, cost: 320,   minLevel: 1, bay: false, tiers: ["Basic toolbox", "Roll cabinet", "Pro wall system"], upCost: [320, 480, 1100], desc: "Hand work speed & quality for fitting jobs." },
+  lift:    { id: "lift",    name: "Two-post lift",     w: 3, d: 5, cost: 1500,  minLevel: 1, bay: true,  tiers: ["2.5 t lift", "4 t lift", "Quick-lift 4 t"], upCost: [1500, 900, 2000], desc: "Underbody work: brakes, suspension, exhaust." },
+  hoist:   { id: "hoist",   name: "Engine hoist & stand", w: 2, d: 2, cost: 850, minLevel: 1, bay: false, tiers: ["Chain hoist", "Hoist + assembly stand", "Engine crane + stand"], upCost: [850, 700, 1500], desc: "Pull engines; tier 2 enables full rebuilds." },
+  weld:    { id: "weld",    name: "Welding bay",       w: 2, d: 2, cost: 1250,  minLevel: 2, bay: false, tiers: ["MIG welder", "MIG + panel tools", "MIG/TIG bench"], upCost: [1250, 950, 2100], desc: "Rust cutting and patch welding quality." },
+  washer:  { id: "washer",  name: "Parts washer",      w: 1, d: 1, cost: 480,   minLevel: 2, bay: false, tiers: ["Cold washer", "Heated washer", "Ultrasonic bath"], upCost: [480, 380, 800], desc: "Speeds up strip-down and rebuild work." },
+  blast:   { id: "blast",   name: "Blast cabinet",     w: 2, d: 1, cost: 1150,  minLevel: 2, bay: false, tiers: ["Small cabinet", "Walk-in cabinet", "Wheel blaster"], upCost: [1150, 750, 1600], desc: "Strips panels to bare metal, kills rust." },
+  booth:   { id: "booth",   name: "Paint booth",       w: 5, d: 6, cost: 5400,  minLevel: 3, bay: true,  tiers: ["Spray zone + filters", "Heated booth", "Downdraught booth"], upCost: [5400, 2600, 5200], desc: "Primer, basecoat and clear quality." },
+  scanner: { id: "scanner", name: "Diag terminal",     w: 1, d: 1, cost: 950,   minLevel: 3, bay: false, tiers: ["Code reader", "Dealer scanner", "Full diag suite"], upCost: [950, 600, 1200], desc: "Exact inspection results, reveals hidden faults." },
+  align:   { id: "align",   name: "Alignment rig",     w: 3, d: 5, cost: 4300,  minLevel: 3, bay: true,  tiers: ["Laser rig", "CCD rig", "3D rig"], upCost: [4300, 1800, 3600], desc: "Factory-spec wheel alignment." },
+  dyno:    { id: "dyno",    name: "Dyno cell",         w: 4, d: 5, cost: 12800, minLevel: 4, bay: true,  tiers: ["Hub dyno", "Rolling road", "4WD cell"], upCost: [12800, 4000, 8000], desc: "Tune & certify builds. Big value, big reputation." },
+};
+
+export function stationRect(s: { w: number; d: number; x: number; z: number; rot: number }) {
+  const odd = s.rot % 2 === 1;
+  return { x: s.x, z: s.z, w: odd ? s.d : s.w, d: odd ? s.w : s.d };
+}
+export function rectsHit(a: {x:number;z:number;w:number;d:number}, b: {x:number;z:number;w:number;d:number}, pad = 0) {
+  return a.x - pad < b.x + b.w && a.x + a.w + pad > b.x && a.z - pad < b.z + b.d && a.z + a.d + pad > b.z;
+}
+export function bayAnchor(s: { x: number; z: number; w: number; d: number; rot: number }) {
+  return { x: s.x + s.w / 2, z: s.z + s.d / 2, rot: s.rot % 2 === 1 ? Math.PI / 2 : 0 };
+}
+
+/* ---------- Value model ---------- */
+export function craftOf(c: Car): number {
+  return c.craft.length ? c.craft.reduce((a, b) => a + b, 0) / c.craft.length : 42;
+}
+export function valueOf(c: Car): number {
+  const t = TRIMS[c.trim];
+  const effKm = c.flags.engineRebuilt ? c.km * 0.55 : c.km;
+  const mileF = clamp(1.06 - effKm / 300000, 0.52, 1.06);
+  let avg = 0;
+  for (const s of SYSTEMS) avg += c.cond[s.id] * s.weight;
+  const condF = 0.18 + 0.82 * (avg / 100);
+  const q = craftOf(c);
+  const craftF = 0.72 + (q / 100) * 0.78;
+  let opt = 0;
+  for (const o of OPTION_DEFS) if (c.options[o.key]) opt += o.add;
+  let v = t.base * mileF * condF * craftF + opt;
+  if (c.flags.certified) v *= 1.12;
+  return Math.max(320, Math.round(v / 10) * 10);
+}
+export function stripValue(c: Car): number {
+  let v = 220;
+  if (c.flags.engineIn && !c.flags.seized) v += 120 + c.cond.engine * 2.2;
+  else if (c.flags.engineIn) v += 90;
+  v += c.cond.body * 1.1 + c.cond.interior * 0.9 + c.cond.electrical * 0.7;
+  if (c.options.sunroof) v += 60;
+  if (c.options.alloys) v += 110;
+  if (c.options.radio) v += 40;
+  return Math.round(v / 5) * 5;
+}
+
+/* ---------- Quality & speed ---------- */
+export function computeQuality(skill: number, tier: number | null, trait: Staff["trait"]): number {
+  const t = trait === "careful" ? 8 : trait === "slow" ? -5 : 0;
+  const base = skill * 0.62 + (tier ? tier * 11 : 4) + t;
+  return clamp(Math.round(base + (Math.random() * 10 - 5)), 8, 99);
+}
+export function workSpeed(skill: number, trait: Staff["trait"], hasWasher: boolean, washerTier: number, task: TaskDef): number {
+  let s = 0.68 + (skill / 100) * 0.55;
+  if (trait === "quick") s *= 1.25;
+  if (trait === "slow") s *= 0.8;
+  if (hasWasher && (task.group === "teardown" || task.id === "rebuild" || task.id === "teardownEng")) {
+    s *= 1 + washerTier * 0.07;
+  }
+  return s;
+}
+
+/* ---------- Tasks ---------- */
+export type TaskGroup =
+  | "assessment" | "quick" | "teardown" | "body" | "paint"
+  | "engine" | "mech" | "reassembly" | "cert" | "salvage";
+
+export const GROUP_LABEL: Record<TaskGroup, string> = {
+  assessment: "Assessment", quick: "Quick turnaround", teardown: "Strip down",
+  body: "Bodywork", paint: "Paint", engine: "Engine", mech: "Underbody",
+  reassembly: "Reassembly", cert: "Certification", salvage: "Salvage",
+};
+
+export interface TaskDef {
+  id: string; name: string; group: TaskGroup;
+  hours: number; parts: number;
+  station?: StationDefId; tier?: number;
+  domain: "mech" | "body" | "paint" | "gen";
+  once: boolean;
+  visible: (c: Car) => boolean;
+  requires: (c: Car) => string | null;
+  apply: (c: Car, q: number) => string;
+}
+
+const done = (c: Car, id: string) => c.done.includes(id);
+const F = (c: Car) => c.flags;
+
+const set = (c: Car, k: SystemId, v: number) => { c.cond[k] = clamp(Math.round(v), 0, 100); };
+const bump = (c: Car, k: SystemId, v: number) => set(c, k, c.cond[k] + v);
+
+export const TASKS: TaskDef[] = [
+  /* --- assessment --- */
+  {
+    id: "inspect", name: "Visual inspection", group: "assessment", hours: 1, parts: 0, domain: "gen", once: true,
+    visible: () => true, requires: () => null,
+    apply: (c) => { F(c).inspected = true; return "Condition estimated by eye."; },
+  },
+  {
+    id: "diagnose", name: "Full diagnosis", group: "assessment", hours: 2, parts: 25, station: "scanner", domain: "gen", once: true,
+    visible: (c) => F(c).inspected, requires: (c) => (F(c).diagnosed ? "Already diagnosed" : null),
+    apply: (c) => { F(c).diagnosed = true; return c.hidden.length ? `Found: ${c.hidden.join(", ")}` : "No hidden faults found."; },
+  },
+  /* --- quick turnaround --- */
+  {
+    id: "wash", name: "Wash & vacuum", group: "quick", hours: 1.5, parts: 12, domain: "gen", once: true,
+    visible: () => true, requires: (c) => (F(c).interiorOut ? "Interior is stripped" : null),
+    apply: (c) => { bump(c, "interior", 7); bump(c, "paint", 4); return "Presentable again."; },
+  },
+  {
+    id: "oil", name: "Oil & filter change", group: "quick", hours: 1, parts: 38, station: "bench", domain: "mech", once: true,
+    visible: () => true, requires: (c) => (!F(c).engineIn ? "Engine not fitted" : null),
+    apply: (c) => { bump(c, "engine", 8); return "Fresh 15W-40."; },
+  },
+  {
+    id: "battery", name: "New battery", group: "quick", hours: 0.5, parts: 65, station: "bench", domain: "gen", once: true,
+    visible: () => true, requires: () => null,
+    apply: (c) => { bump(c, "electrical", 15); return "36 Ah battery in."; },
+  },
+  {
+    id: "plugs", name: "Plugs & leads", group: "quick", hours: 1, parts: 42, station: "bench", domain: "mech", once: true,
+    visible: () => true, requires: (c) => (!F(c).engineIn ? "Engine not fitted" : null),
+    apply: (c) => { bump(c, "engine", 6); bump(c, "electrical", 6); return "Clean spark."; },
+  },
+  {
+    id: "carb", name: "Fuel system service", group: "quick", hours: 2.5, parts: 55, station: "bench", domain: "mech", once: true,
+    visible: () => true,
+    requires: (c) => (!F(c).engineIn ? "Engine not fitted" : F(c).seized ? "Engine is seized" : null),
+    apply: (c) => { bump(c, "engine", 9); return c.trim === "GTi" ? "Injection serviced." : "Carburettor rebuilt."; },
+  },
+  {
+    id: "pads", name: "Brake pads, front axle", group: "quick", hours: 2, parts: 95, station: "bench", domain: "mech", once: true,
+    visible: () => true, requires: (c) => (F(c).wheelsOff ? "Wheels are off" : null),
+    apply: (c) => { bump(c, "brakes", 26); return "Pads & discs front."; },
+  },
+  {
+    id: "fluids", name: "Brake fluid flush", group: "quick", hours: 1.5, parts: 30, station: "lift", domain: "mech", once: true,
+    visible: (c) => F(c).inspected, requires: () => null,
+    apply: (c) => { bump(c, "brakes", 12); return "DOT4 flushed."; },
+  },
+  {
+    id: "polish", name: "Machine polish", group: "quick", hours: 3, parts: 45, domain: "paint", once: true,
+    visible: (c) => !F(c).basecoat && !F(c).primed, requires: (c) => (c.cond.paint < 40 ? "Paint too far gone — repaint" : null),
+    apply: (c) => { bump(c, "paint", 12); return "Swirls cut out."; },
+  },
+  {
+    id: "tires", name: "Tyre set", group: "quick", hours: 1, parts: 260, station: "bench", domain: "mech", once: true,
+    visible: () => true, requires: (c) => (F(c).wheelsOff ? "Wheels are off — refit first" : null),
+    apply: (c) => { bump(c, "suspension", 10); return "4 new 155/70 R13."; },
+  },
+  /* --- strip down --- */
+  {
+    id: "wheels", name: "Remove wheels", group: "teardown", hours: 0.5, parts: 0, domain: "gen", once: true,
+    visible: (c) => !F(c).wheelsOff, requires: () => null,
+    apply: (c) => { F(c).wheelsOff = true; return "Wheels stacked."; },
+  },
+  {
+    id: "interior", name: "Strip interior", group: "teardown", hours: 3, parts: 0, domain: "gen", once: true,
+    visible: (c) => !F(c).interiorOut, requires: () => null,
+    apply: (c) => { F(c).interiorOut = true; return "Seats, carpet, trim out."; },
+  },
+  {
+    id: "glass", name: "Remove glass & trim", group: "teardown", hours: 2, parts: 0, station: "bench", domain: "gen", once: true,
+    visible: (c) => !F(c).glassOut, requires: () => null,
+    apply: (c) => { F(c).glassOut = true; return "Glass and rubbers out."; },
+  },
+  {
+    id: "pullEngine", name: "Pull engine & gearbox", group: "teardown", hours: 4, parts: 0, station: "hoist", domain: "mech", once: true,
+    visible: (c) => F(c).engineIn, requires: () => null,
+    apply: (c) => { F(c).engineIn = false; F(c).engineOnStand = true; F(c).hoodOpen = true; F(c).runs = false; return "Unit on the stand."; },
+  },
+  /* --- body --- */
+  {
+    id: "floors", name: "Cut out floors, weld sections", group: "body", hours: 6, parts: 130, station: "weld", domain: "body", once: true,
+    visible: (c) => c.cond.structure < 70, requires: () => null,
+    apply: (c, q) => { set(c, "structure", 30 + q * 0.5); F(c).floorsDone = true; return "New floor pans in."; },
+  },
+  {
+    id: "patches", name: "Weld rust patches (arches, sills)", group: "body", hours: 5, parts: 95, station: "weld", domain: "body", once: true,
+    visible: (c) => c.cond.body < 70, requires: (c) => (c.cond.structure < 45 ? "Fix the structure first" : null),
+    apply: (c, q) => { set(c, "body", 28 + q * 0.42); return "Patches welded in."; },
+  },
+  {
+    id: "fill", name: "Panel beat & filler", group: "body", hours: 4, parts: 48, station: "bench", domain: "body", once: true,
+    visible: (c) => c.cond.body < 85 && !F(c).filled,
+    requires: (c) => (c.cond.body < 40 ? "Weld patches first" : null),
+    apply: (c, q) => { bump(c, "body", 16 + q * 0.14); F(c).filled = true; return "Panels true."; },
+  },
+  {
+    id: "blast", name: "Blast shell to bare metal", group: "body", hours: 2, parts: 35, station: "blast", domain: "body", once: true,
+    visible: (c) => !F(c).blasted, requires: (c) => (c.cond.structure < 45 ? "Fix the structure first" : null),
+    apply: (c, q) => { F(c).blasted = true; F(c).sanded = true; bump(c, "body", 6 + q * 0.08); return "Bare, clean metal."; },
+  },
+  {
+    id: "sand", name: "Sand to bare metal", group: "body", hours: 3, parts: 18, station: "bench", domain: "body", once: true,
+    visible: (c) => !F(c).sanded, requires: () => null,
+    apply: (c) => { F(c).sanded = true; return "Keyed for primer."; },
+  },
+  /* --- paint --- */
+  {
+    id: "prime", name: "Prime & etch", group: "paint", hours: 2, parts: 62, station: "booth", domain: "paint", once: true,
+    visible: (c) => !F(c).primed, requires: (c) => (!F(c).sanded ? "Strip to bare metal first" : F(c).glassOut ? null : "Remove glass first"),
+    apply: (c, q) => { F(c).primed = true; set(c, "paint", 22 + q * 0.1); return "Etch + 2K primer."; },
+  },
+  {
+    id: "base", name: "Basecoat", group: "paint", hours: 5, parts: 190, station: "booth", domain: "paint", once: true,
+    visible: (c) => F(c).primed && !F(c).basecoat, requires: () => null,
+    apply: (c, q) => { F(c).basecoat = true; set(c, "paint", 38 + q * 0.2); return "Colour on."; },
+  },
+  {
+    id: "clear", name: "Clearcoat & bake", group: "paint", hours: 3, parts: 95, station: "booth", tier: 2, domain: "paint", once: true,
+    visible: (c) => F(c).basecoat && !F(c).clearcoat, requires: () => null,
+    apply: (c, q) => { F(c).clearcoat = true; set(c, "paint", 52 + q * 0.42); return "Glass under clear."; },
+  },
+  {
+    id: "cut", name: "Colour sand & buff", group: "paint", hours: 2, parts: 35, station: "bench", domain: "paint", once: true,
+    visible: (c) => F(c).clearcoat, requires: () => null,
+    apply: (c, q) => { bump(c, "paint", 7 + q * 0.08); return "Mirror finish."; },
+  },
+  /* --- engine --- */
+  {
+    id: "teardownEng", name: "Teardown & measure engine", group: "engine", hours: 4, parts: 0, station: "hoist", domain: "mech", once: true,
+    visible: (c) => F(c).engineOnStand, requires: () => null,
+    apply: (c) => { F(c).seized = false; return c.cond.engine < 40 ? "Bores worn — rebuild advised." : "Journals within spec."; },
+  },
+  {
+    id: "rebuild", name: "Rebuild: bearings, rings, gaskets", group: "engine", hours: 10, parts: 430, station: "hoist", tier: 2, domain: "mech", once: true,
+    visible: (c) => F(c).engineOnStand && done(c, "teardownEng"), requires: () => null,
+    apply: (c, q) => { set(c, "engine", 52 + q * 0.47); F(c).engineRebuilt = true; c.engineKm = 0; return "Zeroed engine."; },
+  },
+  {
+    id: "refitEng", name: "Refit engine & gearbox", group: "engine", hours: 3, parts: 25, station: "hoist", domain: "mech", once: true,
+    visible: (c) => F(c).engineOnStand && done(c, "teardownEng"), requires: () => null,
+    apply: (c) => { F(c).engineIn = true; F(c).engineOnStand = false; F(c).hoodOpen = false; bump(c, "engine", 5); return "Unit back in."; },
+  },
+  /* --- underbody --- */
+  {
+    id: "susp", name: "Suspension overhaul", group: "mech", hours: 5, parts: 270, station: "lift", domain: "mech", once: true,
+    visible: (c) => F(c).inspected, requires: (c) => (F(c).wheelsOff ? "Wheels are off — refit first" : null),
+    apply: (c, q) => { set(c, "suspension", 42 + q * 0.52); return "Bushings & dampers new."; },
+  },
+  {
+    id: "brakesAll", name: "Brake overhaul", group: "mech", hours: 4, parts: 215, station: "lift", domain: "mech", once: true,
+    visible: (c) => F(c).inspected, requires: (c) => (F(c).wheelsOff ? "Wheels are off — refit first" : null),
+    apply: (c, q) => { set(c, "brakes", 42 + q * 0.52); return "Discs, drums, lines."; },
+  },
+  {
+    id: "steer", name: "Steering rack & linkages", group: "mech", hours: 3, parts: 150, station: "lift", domain: "mech", once: true,
+    visible: (c) => F(c).inspected, requires: () => null,
+    apply: (c, q) => { set(c, "steering", 42 + q * 0.52); return "No more play."; },
+  },
+  {
+    id: "exhaust", name: "New exhaust system", group: "mech", hours: 2, parts: 135, station: "lift", domain: "mech", once: true,
+    visible: (c) => F(c).inspected, requires: () => null,
+    apply: (c) => { bump(c, "engine", 4); return "Stainless system on."; },
+  },
+  /* --- reassembly --- */
+  {
+    id: "rwheels", name: "Refit wheels, torque to spec", group: "reassembly", hours: 0.5, parts: 0, station: "bench", domain: "gen", once: true,
+    visible: (c) => F(c).wheelsOff, requires: () => null,
+    apply: (c) => { F(c).wheelsOff = false; return "60 Nm, cross pattern."; },
+  },
+  {
+    id: "rinterior", name: "Clean & refit interior", group: "reassembly", hours: 3, parts: 55, domain: "gen", once: true,
+    visible: (c) => F(c).interiorOut, requires: () => null,
+    apply: (c, q) => { set(c, "interior", 40 + q * 0.5); F(c).interiorOut = false; return "Fresh & reassembled."; },
+  },
+  {
+    id: "rglass", name: "Refit glass & trim, new rubbers", group: "reassembly", hours: 1.5, parts: 28, station: "bench", domain: "gen", once: true,
+    visible: (c) => F(c).glassOut, requires: () => null,
+    apply: (c, q) => { F(c).glassOut = false; bump(c, "body", 3 + q * 0.04); return "Sealed tight."; },
+  },
+  {
+    id: "firstStart", name: "All fluids & first start", group: "reassembly", hours: 1.5, parts: 40, station: "bench", domain: "mech", once: true,
+    visible: (c) => !F(c).firstStart,
+    requires: (c) => (!F(c).engineIn ? "Engine not fitted" : F(c).seized ? "Engine still seized" : null),
+    apply: (c) => { F(c).firstStart = true; F(c).runs = true; bump(c, "engine", 4); bump(c, "electrical", 4); return "Fires on the second crank."; },
+  },
+  {
+    id: "roadtest", name: "Road test & shakedown", group: "reassembly", hours: 1, parts: 0, domain: "gen", once: true,
+    visible: (c) => F(c).firstStart && !F(c).roadTested, requires: () => null,
+    apply: (c) => { F(c).roadTested = true; bump(c, "steering", 4); bump(c, "suspension", 3); return "Tracks straight."; },
+  },
+  /* --- certification --- */
+  {
+    id: "align", name: "Wheel alignment", group: "cert", hours: 1.5, parts: 55, station: "align", domain: "mech", once: true,
+    visible: (c) => F(c).roadTested, requires: () => null,
+    apply: (c, q) => { set(c, "steering", Math.max(c.cond.steering, 68) + q * 0.2); return "Set to factory spec."; },
+  },
+  {
+    id: "dynoRun", name: "Dyno tune & certificate", group: "cert", hours: 2, parts: 85, station: "dyno", domain: "mech", once: true,
+    visible: (c) => F(c).roadTested, requires: (c) => (c.cond.engine < 55 ? "Engine too tired for the dyno" : null),
+    apply: (c, q) => { bump(c, "engine", 5 + q * 0.05); F(c).certified = true; return "Certified on the rollers."; },
+  },
+  {
+    id: "detail", name: "Final detail & photos", group: "cert", hours: 3, parts: 60, domain: "gen", once: true,
+    visible: () => true, requires: (c) => (F(c).interiorOut ? "Interior is stripped" : null),
+    apply: (c) => { bump(c, "paint", 4); bump(c, "interior", 5); return "Show-ready."; },
+  },
+  /* --- salvage --- */
+  {
+    id: "strip", name: "Strip for parts & scrap shell", group: "salvage", hours: 4, parts: 0, domain: "gen", once: true,
+    visible: () => true, requires: (c) => (c.queue.length > 0 ? "Finish queued jobs first" : null),
+    apply: () => "Stripped to the shell.",
+  },
+];
+
+export const taskById = (id: string) => TASKS.find((t) => t.id === id)!;
+
+/* ---------- Market ---------- */
+const CITIES = ["BN", "K", "M", "HB", "OL", "MS", "WI", "KI"];
+export function plate(r: () => number) {
+  return `${CITIES[ri(r, 0, CITIES.length - 1)]}-FU ${ri(r, 10, 989)}`;
+}
+
+function blankFlags(): CarFlags {
+  return {
+    inspected: false, diagnosed: false, seized: false, runs: true, engineIn: true,
+    engineOnStand: false, engineRebuilt: false, hoodOpen: false, wheelsOff: false,
+    interiorOut: false, glassOut: false, floorsDone: false, filled: false, sanded: false,
+    blasted: false, primed: false, basecoat: false, clearcoat: false, firstStart: false,
+    roadTested: false, certified: false, listed: false,
+  };
+}
+export const defaultFlags = blankFlags;
+
+interface Archetype {
+  kind: ListingKind; title: string; sellers: string[];
+  cond: Partial<Record<SystemId, [number, number]>>;
+  priceF: [number, number]; pros: string[]; cons: string[];
+  hidden: string[]; flags?: Partial<CarFlags>;
+}
+const ARCH: Archetype[] = [
+  {
+    kind: "classified", title: "Single owner, garaged", sellers: ["Estate sale", "Pensioner's car", "Family hand-down"],
+    cond: { engine: [55, 80], structure: [55, 78], body: [55, 76], paint: [38, 62], interior: [50, 75], suspension: [48, 70], brakes: [40, 65], steering: [50, 72], electrical: [50, 74] },
+    priceF: [0.95, 1.08], pros: ["Single owner", "Service book", "Garage kept"], cons: ["Faded paint"], hidden: [],
+  },
+  {
+    kind: "classified", title: "Honest daily driver", sellers: ["Private seller", "Second owner", "Commuter sale"],
+    cond: { engine: [42, 62], structure: [45, 65], body: [42, 62], paint: [35, 55], interior: [40, 60], suspension: [38, 58], brakes: [32, 55], steering: [42, 60], electrical: [42, 62] },
+    priceF: [0.86, 0.98], pros: ["Runs well", "New TÜV"], cons: ["Stone chips", "Worn seats"], hidden: ["Exhaust hanger cracked"],
+  },
+  {
+    kind: "classified", title: "Motorway commuter", sellers: ["Company sale", "High-mile bargain", "Courier's old van-alternative"],
+    cond: { engine: [24, 44], structure: [55, 75], body: [55, 74], paint: [42, 62], interior: [38, 58], suspension: [30, 50], brakes: [28, 48], steering: [40, 60], electrical: [45, 65] },
+    priceF: [0.72, 0.86], pros: ["Rust-free shell", "Long-distance engine"], cons: ["Very high mileage", "Tired engine"], hidden: ["Gearbox bearing noisy"],
+  },
+  {
+    kind: "classified", title: "Weekend project", sellers: ["Bought, never finished", "Barn sale", "Moving abroad"],
+    cond: { engine: [40, 60], structure: [38, 58], body: [32, 52], paint: [25, 45], interior: [35, 55], suspension: [35, 55], brakes: [30, 50], steering: [38, 58], electrical: [38, 58] },
+    priceF: [0.78, 0.9], pros: ["Solid base", "All parts present"], cons: ["Surface rust", "Stood 2 years"], hidden: ["Sills rotting inside"],
+  },
+  {
+    kind: "classified", title: "Crash survivor", sellers: ["Insurance write-off", "Low-speed shunt", "Parking damage"],
+    cond: { engine: [52, 72], structure: [28, 48], body: [10, 28], paint: [10, 26], interior: [45, 65], suspension: [35, 55], brakes: [40, 60], steering: [35, 55], electrical: [40, 60] },
+    priceF: [0.62, 0.78], pros: ["Good engine", "Straight floor pans"], cons: ["Front-end damage", "Bent wing"], hidden: ["Chassis leg kinked"],
+  },
+  {
+    kind: "junk", title: "Barn find", sellers: ["Junkyard row C", "Farm shed clear-out", "Inherited barn"],
+    cond: { engine: [14, 32], structure: [30, 55], body: [35, 58], paint: [15, 35], interior: [12, 30], suspension: [25, 45], brakes: [18, 38], steering: [30, 50], electrical: [15, 35] },
+    priceF: [0.45, 0.58], pros: ["Low mileage", "Original paint", "No winter salt"], cons: ["Engine seized", "Mouldy interior", "Flat tyres"], hidden: ["Floor pans rotted", "Mice nest in heater"],
+    flags: { seized: true, runs: false },
+  },
+  {
+    kind: "junk", title: "Rust shell", sellers: ["Junkyard row A", "Field car", "Salt-belt import"],
+    cond: { engine: [28, 50], structure: [8, 26], body: [14, 34], paint: [10, 26], interior: [15, 35], suspension: [22, 42], brakes: [16, 36], steering: [28, 48], electrical: [25, 45] },
+    priceF: [0.34, 0.46], pros: ["Runs", "Cheap"], cons: ["Heavy rust", "Floors soft"], hidden: ["Structural rot in rails"],
+  },
+  {
+    kind: "junk", title: "Parts car", sellers: ["Junkyard row F", "Donor special", "Mechanic's spare"],
+    cond: { engine: [6, 18], structure: [30, 52], body: [22, 42], paint: [12, 28], interior: [20, 40], suspension: [25, 45], brakes: [20, 40], steering: [25, 45], electrical: [22, 42] },
+    priceF: [0.3, 0.4], pros: ["Cheap parts source", "Complete shell"], cons: ["Blown engine"], hidden: ["Rod knock, seized at 3 cylinders"],
+    flags: { seized: true, runs: false },
+  },
+];
+
+function rollListing(id: number, r: () => number, kind: ListingKind, rep: number): Listing {
+  const pool = ARCH.filter((a) => a.kind === kind);
+  const a = pool[ri(r, 0, pool.length - 1)];
+  const trimRoll = r();
+  const gtiP = 0.12 + Math.min(0.13, rep / 500);
+  const trim: TrimId = trimRoll < gtiP ? "GTi" : trimRoll < gtiP + 0.35 ? "GL" : "S";
+  const year = ri(r, 1981, 1989);
+  const kmBase = kind === "junk" ? rnd(r, 60000, 190000) : rnd(r, 45000, 260000);
+  const km = a.title === "Barn find" ? ri(r, 28, 84) * 1000 : Math.round(kmBase / 100) * 100;
+  const color = COLORS[ri(r, 0, COLORS.length - 1)];
+  const cond = {} as Record<SystemId, number>;
+  const repBonus = Math.min(18, rep / 4);
+  for (const s of SYSTEMS) {
+    const range = a.cond[s.id] ?? [35, 60];
+    cond[s.id] = clamp(Math.round(rnd(r, range[0], range[1]) + repBonus * 0.4), 4, 92);
+  }
+  const options: Car["options"] = {
+    sunroof: r() < 0.25, alloys: trim === "GTi" ? true : r() < 0.18,
+    metallic: r() < 0.3, sports: trim === "GTi" ? true : r() < 0.12, radio: r() < 0.5,
+  };
+  const fake: Car = {
+    id: -1, trim, year, colorHex: color.hex, colorName: color.name, km, engineKm: km,
+    plate: "", pricePaid: 0, invested: 0, options, cond, flags: { ...blankFlags(), ...(a.flags ?? {}) },
+    hidden: [], done: [], craft: [], spot: 0, x: 0, z: 0, rot: 0, tx: 0, tz: 0, trot: 0,
+    dockedStation: null, offers: [], offerTimer: 0, queue: [], history: [],
+  };
+  const v = valueOf(fake);
+  const price = Math.round((v * rnd(r, a.priceF[0], a.priceF[1])) / 10) * 10;
+  const hidden = a.hidden.filter(() => r() < 0.8);
+  return {
+    id, kind, title: a.title, seller: a.sellers[ri(r, 0, a.sellers.length - 1)],
+    trim, year, km, colorHex: color.hex, colorName: color.name, price,
+    lo: Math.round((v * 0.78) / 10) * 10, hi: Math.round((v * 1.18) / 10) * 10,
+    pros: a.pros.filter(() => r() < 0.85).slice(0, 2),
+    cons: a.cons.filter(() => r() < 0.85).slice(0, 2),
+    hiddenCount: hidden.length, options, cond, hidden,
+    flags: { ...blankFlags(), ...(a.flags ?? {}) },
+  };
+}
+
+export function rollListings(day: number, rep: number): Listing[] {
+  const r = mulberry32(day * 7919 + 13);
+  const out: Listing[] = [];
+  let id = day * 100;
+  for (let i = 0; i < 4; i++) out.push(rollListing(id++, r, "classified", rep));
+  for (let i = 0; i < 3; i++) out.push(rollListing(id++, r, "junk", rep));
+  return out;
+}
+
+/* ---------- Staff ---------- */
+const NAMES = ["M. Kowalski", "J. Brenner", "T. Öztürk", "R. Lindqvist", "P. Duarte", "K. Steiner", "A. Novak", "H. Berger", "S. Virtanen", "L. Moreau", "D. Janssen", "W. Król", "E. Fontaine", "G. Weber"];
+export const TRAIT_LABEL: Record<Staff["trait"], string> = {
+  none: "Steady", quick: "Quick hands +25% speed", careful: "Careful +8 quality", slow: "Cheap but slow",
+};
+export function rollStaff(id: number, r: () => number, rep: number): Staff {
+  const skillBase = clamp(18 + rep / 3 + rnd(r, 0, 34), 12, 88);
+  const mech = clamp(Math.round(skillBase + rnd(r, -12, 12)), 8, 92);
+  const body = clamp(Math.round(skillBase + rnd(r, -14, 14)), 8, 92);
+  const paint = clamp(Math.round(skillBase + rnd(r, -16, 10)), 8, 92);
+  const tr = r();
+  const trait: Staff["trait"] = tr < 0.22 ? "quick" : tr < 0.42 ? "careful" : tr < 0.58 ? "slow" : "none";
+  let wage = Math.round(18 + ((mech + body + paint) / 3) * 1.05);
+  if (trait === "slow") wage = Math.round(wage * 0.75);
+  if (trait === "quick") wage = Math.round(wage * 1.15);
+  return { id, name: NAMES[ri(r, 0, NAMES.length - 1)], mech, body, paint, wage, trait, xp: 0, job: null, hx: 0, hz: 0 };
+}
+export function rollCandidates(day: number, rep: number, nextId: number): Staff[] {
+  const r = mulberry32(day * 104729 + 7);
+  return [0, 1, 2].map((i) => rollStaff(nextId + i, r, rep));
+}
+
+export function skillFor(domain: TaskDef["domain"], w: { mech: number; body: number; paint: number }): number {
+  return domain === "mech" ? w.mech : domain === "body" ? w.body : domain === "paint" ? w.paint : Math.round((w.mech + w.body + w.paint) / 3);
+}

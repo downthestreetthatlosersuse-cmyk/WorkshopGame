@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { useGame } from "../game/store";
+import { GARAGES, TRIMS, fmt } from "../game/data";
+import { Btn, CarTop, Modal, Tag } from "./Bits";
+
+export function MarketModal() {
+  const listings = useGame((s) => s.listings);
+  const cash = useGame((s) => s.cash);
+  const cars = useGame((s) => s.cars);
+  const level = useGame((s) => s.garageLevel);
+  const buyCar = useGame((s) => s.buyCar);
+  const openModal = useGame((s) => s.openModal);
+  const [tab, setTab] = useState<"classified" | "junk">("classified");
+
+  const spots = GARAGES[level].spots.length;
+  const freeSpots = spots - cars.length;
+  const pool = listings.filter((l) => l.kind === tab);
+
+  return (
+    <Modal
+      title="Car market"
+      sub={`Day fresh listings · ${freeSpots} bay${freeSpots === 1 ? "" : "s"} free in your garage`}
+      onClose={() => openModal(null)}
+      wide
+    >
+      <div className="flex gap-px border-b border-line2 bg-ink/60">
+        {([["classified", "Classifieds", "Private sellers — honest wear, fair prices"], ["junk", "Junkyard rows", "Cheap shells — seize the rust, seize the day"]] as const).map(([k, label, hint]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className={`relative px-5 py-2.5 text-left transition-colors ${tab === k ? "bg-panel2" : "hover:bg-panel2/50"}`}
+          >
+            <div className={`font-display text-[13px] font-bold uppercase tracking-widest ${tab === k ? "text-amber2" : "text-fog"}`}>{label}</div>
+            <div className="text-[10px] text-fog">{hint}</div>
+            {tab === k && <span className="absolute inset-x-0 top-0 h-[2px] bg-amber" />}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-2.5 p-3 md:grid-cols-2 xl:grid-cols-3">
+        {pool.map((l) => {
+          const trim = TRIMS[l.trim];
+          const rust = 1 - (l.cond.body + l.cond.structure) / 200;
+          const affordable = cash >= l.price;
+          return (
+            <div key={l.id} className="rise flex flex-col border border-line bg-panel2 transition-colors hover:border-amber/50">
+              <div className="flex gap-3 p-2.5 pb-1.5">
+                <CarTop color={l.colorHex} alloys={l.options.alloys} sunroof={l.options.sunroof} gti={l.trim === "GTi"} rust={rust} size={58} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-[13px] font-bold text-snow">{trim.name}</span>
+                    <Tag tone={l.trim === "GTi" ? "amber" : "fog"}>{l.trim}</Tag>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-fog">
+                    {l.year} · <span className="num">{Math.round(l.km / 1000)}k km</span> · {l.colorName}
+                  </div>
+                  <div className="mt-0.5 text-[11px] italic text-fog/80">“{l.title}” — {l.seller}</div>
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {l.pros.map((p) => <Tag key={p} tone="ok">{p}</Tag>)}
+                    {l.cons.map((c) => <Tag key={c} tone="bad">{c}</Tag>)}
+                    {l.hiddenCount > 0 && <Tag tone="warn">{l.hiddenCount}× unknown</Tag>}
+                  </div>
+                </div>
+              </div>
+              <div className="mt-auto flex items-center justify-between border-t border-line px-2.5 py-2">
+                <div className="leading-tight">
+                  <div className="num font-cond text-[19px] font-bold text-amber2">{fmt(l.price)}</div>
+                  <div className="num text-[10px] text-fog">worth ~{fmt(l.lo)}–{fmt(l.hi)}</div>
+                </div>
+                <Btn small disabled={!affordable || freeSpots <= 0} onClick={() => buyCar(l.id)} title={!affordable ? "Not enough cash" : freeSpots <= 0 ? "No free bay" : "Buy & deliver"}>
+                  Buy
+                </Btn>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {pool.length === 0 && (
+        <div className="p-10 text-center text-[13px] text-fog">Nothing left in this section today. Come back tomorrow morning.</div>
+      )}
+    </Modal>
+  );
+}

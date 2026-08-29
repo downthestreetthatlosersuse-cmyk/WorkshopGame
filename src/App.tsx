@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import GarageScene, { camApi } from "./scene/GarageScene";
 import { useGame } from "./game/store";
-import { TopBar, JobTicker, StationPopover, PlacementHint } from "./ui/HUD";
+import { TopBar, JobTicker, StationPopover, PlacementHint, PausedBanner } from "./ui/HUD";
 import { CarPanel } from "./ui/CarPanel";
 import { MarketModal } from "./ui/MarketModal";
 import { ShopModal } from "./ui/ShopModal";
@@ -99,6 +99,7 @@ export default function App() {
       <GarageScene />
       <TopBar />
       <Toasts />
+      <PausedBanner />
       <JobTicker />
       <StationPopover />
       <PlacementHint />

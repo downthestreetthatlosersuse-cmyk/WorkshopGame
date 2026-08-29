@@ -236,7 +236,7 @@ export const useGame = create<Store>()((set, get) => {
       if (!raw) return false;
       try {
         const data = JSON.parse(raw);
-        set({ ...initState(), ...data, started: true, speed: 0, toasts: [{ id: toastId++, kind: "info", text: `Welcome back — day ${data.day}, ${fmt(data.cash)} in the till.` }], placing: null, modal: null, selCar: null, selStation: null });
+        set({ ...initState(), ...data, started: true, speed: 1, youJob: null, toasts: [{ id: toastId++, kind: "info", text: `Welcome back — day ${data.day}, ${fmt(data.cash)} in the till.` }], placing: null, modal: null, selCar: null, selStation: null });
         return true;
       } catch {
         return false;
@@ -342,6 +342,8 @@ export const useGame = create<Store>()((set, get) => {
       const car = s.cars.find((c) => c.id === carId);
       const task = TASKS.find((t) => t.id === taskId);
       if (!car || !task) return;
+      // fall back to "you" if the chosen mechanic no longer exists
+      if (workerId !== 0 && !s.staff.some((w) => w.id === workerId)) workerId = 0;
       if (task.once && (car.done.includes(taskId) || car.queue.some((jid) => s.jobs.find((j) => j.id === jid)?.taskId === taskId))) {
         pushToast("warn", "Already done or queued."); return;
       }
@@ -475,9 +477,44 @@ export const useGame = create<Store>()((set, get) => {
     tick: (realDt) => {
       const s = get();
       if (!s.started || s.speed === 0) return;
-      const mins = realDt * MIN_PER_SEC * s.speed;
-      const dtH = mins / 60;
-      const now = s.day * 1440 + s.minutes;
+      try {
+        runTick(s, realDt);
+      } catch (err) {
+        // never let a bad frame permanently freeze the sim
+        // eslint-disable-next-line no-console
+        console.error("[rustline] tick error:", err);
+        set({ speed: 0 });
+        pushToast("bad", "Simulation hiccup — paused. Press Space to resume.");
+      }
+    },
+  };
+
+  function runTick(s: Store, realDt: number) {
+    const mins = realDt * MIN_PER_SEC * s.speed;
+    const dtH = mins / 60;
+    const now = s.day * 1440 + s.minutes;
+
+    /* --- self-heal: never let a stale job/worker assignment wedge the sim --- */
+    for (const job of [...s.jobs]) {
+      const car = s.cars.find((c) => c.id === job.carId);
+      if (!car) { removeCar(s, job.carId); continue; }
+      // worker vanished (fired) → drop job
+      if (job.workerId !== 0 && !s.staff.some((w) => w.id === job.workerId)) {
+        s.jobs = s.jobs.filter((j) => j.id !== job.id);
+        car.queue = car.queue.filter((id) => id !== job.id);
+        continue;
+      }
+      // required station sold/missing → drop job, free worker
+      if (job.stationId != null && !s.stations.some((x) => x.id === job.stationId)) {
+        if (workerJob(s, job.workerId) === job.id) setWorkerJob(s, job.workerId, null);
+        s.jobs = s.jobs.filter((j) => j.id !== job.id);
+        car.queue = car.queue.filter((id) => id !== job.id);
+        continue;
+      }
+    }
+    // worker assignments must always reference a live job
+    if (s.youJob != null && !s.jobs.some((j) => j.id === s.youJob)) s.youJob = null;
+    for (const w of s.staff) if (w.job != null && !s.jobs.some((j) => j.id === w.job)) w.job = null;
 
       // move cars toward targets (car driving speed ~ tiles per game hour)
       for (const car of s.cars) {
@@ -513,11 +550,12 @@ export const useGame = create<Store>()((set, get) => {
         const car = s.cars.find((c) => c.id === job.carId);
         const task = taskById(job.taskId);
         if (!car) { removeCar(s, job.carId); continue; }
-        // docked-bay travel gate
+        // docked-bay travel gate (lenient: re-dock if needed, generous radius)
         if (job.stationId != null) {
           const st = s.stations.find((x) => x.id === job.stationId);
           if (st && STATION_DEFS[st.def].bay) {
-            const arrived = Math.hypot(car.tx - car.x, car.tz - car.z) < 0.15 && car.dockedStation === st.id;
+            if (car.dockedStation !== st.id) tryDock(s, car, st);
+            const arrived = Math.hypot(car.tx - car.x, car.tz - car.z) < 0.6;
             if (!arrived) continue;
           }
         }
@@ -587,9 +625,8 @@ export const useGame = create<Store>()((set, get) => {
           localStorage.setItem(SAVE_KEY, JSON.stringify(snap));
         } catch { /* ignore */ }
       }
-      set({ minutes, day, cash, cars: [...s.cars], jobs: [...s.jobs], stations: [...s.stations], toasts: [...s.toasts] });
-    },
-  };
+    set({ minutes, day, cash, cars: [...s.cars], jobs: [...s.jobs], stations: [...s.stations], toasts: [...s.toasts] });
+  }
 });
 
 function snapshot(s: Store) {

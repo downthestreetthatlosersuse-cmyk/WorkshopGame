@@ -43,6 +43,7 @@ function Panel({ car }: { car: Car }) {
     ...staff.map((w) => ({ id: w.id, label: w.name, skill: (d: Parameters<typeof skillFor>[0]) => skillFor(d, w) })),
   ];
   const worker = workers.find((w) => w.id === workerId) ?? workers[0];
+  const effectiveWorkerId = worker.id;
 
   const previewTier = (t: (typeof TASKS)[number]) => {
     if (!t.station) return null;
@@ -119,7 +120,7 @@ function Panel({ car }: { car: Car }) {
         <div className="mb-2 flex items-center gap-2">
           <span className="text-[10px] uppercase tracking-widest text-fog">Worker</span>
           <select
-            value={workerId}
+            value={effectiveWorkerId}
             onChange={(e) => setWorkerId(Number(e.target.value))}
             className="min-w-0 flex-1 border border-line2 bg-panel2 px-2 py-1 text-[12px] text-snow outline-none focus:border-amber"
           >
@@ -144,7 +145,7 @@ function Panel({ car }: { car: Car }) {
                     workerSkill={worker.skill(t.domain)}
                     tier={previewTier(t)}
                     queued={queuedJobs.find((j) => j.taskId === t.id)}
-                    onStart={() => startTask(car.id, t.id, workerId)}
+                    onStart={() => startTask(car.id, t.id, effectiveWorkerId)}
                     onCancel={(jid) => cancelQueued(car.id, jid)}
                   />
                 ))}

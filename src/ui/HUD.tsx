@@ -185,6 +185,26 @@ export function StationPopover() {
   );
 }
 
+export function PausedBanner() {
+  const started = useGame((s) => s.started);
+  const speed = useGame((s) => s.speed);
+  const setSpeed = useGame((s) => s.setSpeed);
+  const jobs = useGame((s) => s.jobs.length);
+  if (!started || speed !== 0) return null;
+  return (
+    <div className="pointer-events-auto absolute left-1/2 top-14 z-30 -translate-x-1/2">
+      <button
+        onClick={() => setSpeed(1)}
+        className="hazard pop-in flex items-center gap-3 border border-amber/70 bg-panel/95 px-5 py-2.5 shadow-xl backdrop-blur-sm transition-colors hover:border-amber"
+      >
+        <I n="pause" size={14} className="text-amber2" />
+        <span className="font-display text-[13px] font-bold uppercase tracking-[0.2em] text-amber2">Paused</span>
+        <span className="text-[11px] text-fog">{jobs ? `${jobs} job${jobs > 1 ? "s" : ""} waiting — click to resume` : "click or press Space to resume"}</span>
+      </button>
+    </div>
+  );
+}
+
 export function PlacementHint() {
   const placing = useGame((s) => s.placing);
   const cancelPlacing = useGame((s) => s.cancelPlacing);

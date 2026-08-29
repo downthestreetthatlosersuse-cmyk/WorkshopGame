@@ -668,21 +668,21 @@ export const useGame = create<Store>()((set, get) => {
         car.offers = car.offers.filter((o) => o.expiresAt > now + mins);
         car.offerTimer -= mins;
         if (car.offerTimer <= 0) {
-          car.offerTimer = ri(Math.random, 130, 380) - Math.min(120, s.rep);
-          if (car.offers.length < 3 && Math.random() < 0.85) {
+          car.offerTimer = ri(Math.random, 110, 300) - Math.min(90, s.rep);
+          if (car.offers.length < 3 && Math.random() < 0.9) {
             const v = valueOf(car);
             const q = craftOf(car);
             let kind: Car["offers"][number]["kind"];
             const gti = car.trim === "GTi";
-            if (q > 88 && (gti || q > 92)) kind = "collector";
-            else if (q > 76) kind = Math.random() < 0.6 ? "enthusiast" : "private";
-            else if (q > 52) kind = "private";
-            else kind = Math.random() < 0.7 ? "dealer" : "scrap";
+            if (q > 80 && (gti || q > 86)) kind = "collector";
+            else if (q > 66) kind = Math.random() < 0.6 ? "enthusiast" : "private";
+            else if (q > 45) kind = "private";
+            else kind = Math.random() < 0.75 ? "dealer" : "scrap";
             const mult =
-              kind === "collector" ? 1.04 + Math.random() * 0.14 :
-              kind === "enthusiast" ? 0.96 + Math.random() * 0.1 :
-              kind === "private" ? 0.88 + Math.random() * 0.1 :
-              kind === "dealer" ? 0.76 + Math.random() * 0.1 : 0.5 + Math.random() * 0.12;
+              kind === "collector" ? 1.15 + Math.random() * 0.17 :
+              kind === "enthusiast" ? 1.02 + Math.random() * 0.12 :
+              kind === "private" ? 0.9 + Math.random() * 0.12 :
+              kind === "dealer" ? 0.8 + Math.random() * 0.1 : 0.45 + Math.random() * 0.1;
             const buyers: Record<string, string[]> = {
               collector: ["Museum curator", "Collector H. Baumann", "Classic club"],
               enthusiast: ["Fuchs club member", "Young enthusiast", "Rally fan"],

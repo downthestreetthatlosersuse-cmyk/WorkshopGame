@@ -22,9 +22,9 @@ export interface TrimSpec {
   id: TrimId; name: string; engine: string; hp: number; base: number; newPrice: number;
 }
 export const TRIMS: Record<TrimId, TrimSpec> = {
-  S:   { id: "S",   name: "Fuchs 110 S",   engine: "1.0 carb",  hp: 40, base: 2750, newPrice: 9400 },
-  GL:  { id: "GL",  name: "Fuchs 110 GL",  engine: "1.2 carb",  hp: 55, base: 3550, newPrice: 11900 },
-  GTi: { id: "GTi", name: "Fuchs 110 GTi", engine: "1.3 inj.",  hp: 72, base: 5450, newPrice: 15600 },
+  S:   { id: "S",   name: "Fuchs 110 S",   engine: "1.0 carb",  hp: 40, base: 3200, newPrice: 9400 },
+  GL:  { id: "GL",  name: "Fuchs 110 GL",  engine: "1.2 carb",  hp: 55, base: 4200, newPrice: 11900 },
+  GTi: { id: "GTi", name: "Fuchs 110 GTi", engine: "1.3 inj.",  hp: 72, base: 6400, newPrice: 15600 },
 };
 
 export const SYSTEMS: { id: SystemId; label: string; weight: number }[] = [
@@ -51,11 +51,11 @@ export const COLORS: { hex: string; name: string }[] = [
 ];
 
 export const OPTION_DEFS: { key: keyof Car["options"]; label: string; add: number }[] = [
-  { key: "sunroof",  label: "Sliding sunroof", add: 140 },
-  { key: "alloys",   label: "Alloy wheels",    add: 210 },
-  { key: "metallic", label: "Metallic paint",  add: 160 },
-  { key: "sports",   label: "Sports seats",    add: 180 },
-  { key: "radio",    label: "Cassette radio",  add: 80 },
+  { key: "sunroof",  label: "Sliding sunroof", add: 190 },
+  { key: "alloys",   label: "Alloy wheels",    add: 280 },
+  { key: "metallic", label: "Metallic paint",  add: 210 },
+  { key: "sports",   label: "Sports seats",    add: 240 },
+  { key: "radio",    label: "Cassette radio",  add: 110 },
 ];
 
 /* ---------- Garages ---------- */
@@ -127,27 +127,25 @@ export function craftOf(c: Car): number {
 export function valueOf(c: Car): number {
   const t = TRIMS[c.trim];
   const effKm = c.flags.engineRebuilt ? c.km * 0.55 : c.km;
-  const mileF = clamp(1.06 - effKm / 300000, 0.52, 1.06);
+  const mileF = clamp(1.06 - effKm / 300000, 0.58, 1.06);
   let avg = 0;
   for (const s of SYSTEMS) avg += c.cond[s.id] * s.weight;
   const condF = 0.18 + 0.82 * (avg / 100);
   const q = craftOf(c);
-  const craftF = 0.72 + (q / 100) * 0.78;
+  // craft rewards careful work but never cripples a fresh garage
+  const craftF = 0.8 + (q / 100) * 0.55;
   let opt = 0;
   for (const o of OPTION_DEFS) if (c.options[o.key]) opt += o.add;
   let v = t.base * mileF * condF * craftF + opt;
-  if (c.flags.certified) v *= 1.12;
+  if (c.flags.certified) v *= 1.18;
   return Math.max(320, Math.round(v / 10) * 10);
 }
+/** Scrap payout — deliberately a fraction of value so restoring & selling always wins. */
 export function stripValue(c: Car): number {
-  let v = 220;
-  if (c.flags.engineIn && !c.flags.seized) v += 120 + c.cond.engine * 2.2;
-  else if (c.flags.engineIn) v += 90;
-  v += c.cond.body * 1.1 + c.cond.interior * 0.9 + c.cond.electrical * 0.7;
-  if (c.options.sunroof) v += 60;
-  if (c.options.alloys) v += 110;
-  if (c.options.radio) v += 40;
-  return Math.round(v / 5) * 5;
+  const v = valueOf(c);
+  let out = v * 0.3 + 90;
+  if (c.options.alloys) out += 60; // wheels go to the scrap man separately
+  return Math.round(out / 5) * 5;
 }
 
 /* ---------- Quality & speed ---------- */
@@ -208,48 +206,48 @@ export const TASKS: TaskDef[] = [
   },
   /* --- quick turnaround --- */
   {
-    id: "wash", name: "Wash & vacuum", group: "quick", hours: 1.5, parts: 12, domain: "gen", once: true,
+    id: "wash", name: "Wash & vacuum", group: "quick", hours: 1.5, parts: 8, domain: "gen", once: true,
     visible: () => true, requires: (c) => (F(c).interiorOut ? "Interior is stripped" : null),
     apply: (c) => { bump(c, "interior", 7); bump(c, "paint", 4); return "Presentable again."; },
   },
   {
-    id: "oil", name: "Oil & filter change", group: "quick", hours: 1, parts: 38, station: "bench", domain: "mech", once: true,
+    id: "oil", name: "Oil & filter change", group: "quick", hours: 1, parts: 24, station: "bench", domain: "mech", once: true,
     visible: () => true, requires: (c) => (!F(c).engineIn ? "Engine not fitted" : null),
     apply: (c) => { bump(c, "engine", 8); return "Fresh 15W-40."; },
   },
   {
-    id: "battery", name: "New battery", group: "quick", hours: 0.5, parts: 65, station: "bench", domain: "gen", once: true,
+    id: "battery", name: "New battery", group: "quick", hours: 0.5, parts: 45, station: "bench", domain: "gen", once: true,
     visible: () => true, requires: () => null,
     apply: (c) => { bump(c, "electrical", 15); return "36 Ah battery in."; },
   },
   {
-    id: "plugs", name: "Plugs & leads", group: "quick", hours: 1, parts: 42, station: "bench", domain: "mech", once: true,
+    id: "plugs", name: "Plugs & leads", group: "quick", hours: 1, parts: 26, station: "bench", domain: "mech", once: true,
     visible: () => true, requires: (c) => (!F(c).engineIn ? "Engine not fitted" : null),
     apply: (c) => { bump(c, "engine", 6); bump(c, "electrical", 6); return "Clean spark."; },
   },
   {
-    id: "carb", name: "Fuel system service", group: "quick", hours: 2.5, parts: 55, station: "bench", domain: "mech", once: true,
+    id: "carb", name: "Fuel system service", group: "quick", hours: 2.5, parts: 35, station: "bench", domain: "mech", once: true,
     visible: () => true,
     requires: (c) => (!F(c).engineIn ? "Engine not fitted" : F(c).seized ? "Engine is seized" : null),
     apply: (c) => { bump(c, "engine", 9); return c.trim === "GTi" ? "Injection serviced." : "Carburettor rebuilt."; },
   },
   {
-    id: "pads", name: "Brake pads, front axle", group: "quick", hours: 2, parts: 95, station: "bench", domain: "mech", once: true,
+    id: "pads", name: "Brake pads, front axle", group: "quick", hours: 2, parts: 40, station: "bench", domain: "mech", once: true,
     visible: () => true, requires: (c) => (F(c).wheelsOff ? "Wheels are off" : null),
     apply: (c) => { bump(c, "brakes", 26); return "Pads & discs front."; },
   },
   {
-    id: "fluids", name: "Brake fluid flush", group: "quick", hours: 1.5, parts: 30, station: "lift", domain: "mech", once: true,
+    id: "fluids", name: "Brake fluid flush", group: "quick", hours: 1.5, parts: 18, station: "lift", domain: "mech", once: true,
     visible: (c) => F(c).inspected, requires: () => null,
     apply: (c) => { bump(c, "brakes", 12); return "DOT4 flushed."; },
   },
   {
-    id: "polish", name: "Machine polish", group: "quick", hours: 3, parts: 45, domain: "paint", once: true,
+    id: "polish", name: "Machine polish", group: "quick", hours: 3, parts: 28, domain: "paint", once: true,
     visible: (c) => !F(c).basecoat && !F(c).primed, requires: (c) => (c.cond.paint < 40 ? "Paint too far gone — repaint" : null),
     apply: (c) => { bump(c, "paint", 12); return "Swirls cut out."; },
   },
   {
-    id: "tires", name: "Tyre set", group: "quick", hours: 1, parts: 260, station: "bench", domain: "mech", once: true,
+    id: "tires", name: "Tyre set", group: "quick", hours: 1, parts: 110, station: "bench", domain: "mech", once: true,
     visible: () => true, requires: (c) => (F(c).wheelsOff ? "Wheels are off — refit first" : null),
     apply: (c) => { bump(c, "suspension", 10); return "4 new 155/70 R13."; },
   },
@@ -276,49 +274,49 @@ export const TASKS: TaskDef[] = [
   },
   /* --- body --- */
   {
-    id: "floors", name: "Cut out floors, weld sections", group: "body", hours: 6, parts: 130, station: "weld", domain: "body", once: true,
+    id: "floors", name: "Cut out floors, weld sections", group: "body", hours: 6, parts: 70, station: "weld", domain: "body", once: true,
     visible: (c) => c.cond.structure < 70, requires: () => null,
     apply: (c, q) => { set(c, "structure", 30 + q * 0.5); F(c).floorsDone = true; return "New floor pans in."; },
   },
   {
-    id: "patches", name: "Weld rust patches (arches, sills)", group: "body", hours: 5, parts: 95, station: "weld", domain: "body", once: true,
+    id: "patches", name: "Weld rust patches (arches, sills)", group: "body", hours: 5, parts: 48, station: "weld", domain: "body", once: true,
     visible: (c) => c.cond.body < 70, requires: (c) => (c.cond.structure < 45 ? "Fix the structure first" : null),
     apply: (c, q) => { set(c, "body", 28 + q * 0.42); return "Patches welded in."; },
   },
   {
-    id: "fill", name: "Panel beat & filler", group: "body", hours: 4, parts: 48, station: "bench", domain: "body", once: true,
+    id: "fill", name: "Panel beat & filler", group: "body", hours: 4, parts: 30, station: "bench", domain: "body", once: true,
     visible: (c) => c.cond.body < 85 && !F(c).filled,
     requires: (c) => (c.cond.body < 40 ? "Weld patches first" : null),
     apply: (c, q) => { bump(c, "body", 16 + q * 0.14); F(c).filled = true; return "Panels true."; },
   },
   {
-    id: "blast", name: "Blast shell to bare metal", group: "body", hours: 2, parts: 35, station: "blast", domain: "body", once: true,
+    id: "blast", name: "Blast shell to bare metal", group: "body", hours: 2, parts: 22, station: "blast", domain: "body", once: true,
     visible: (c) => !F(c).blasted, requires: (c) => (c.cond.structure < 45 ? "Fix the structure first" : null),
     apply: (c, q) => { F(c).blasted = true; F(c).sanded = true; bump(c, "body", 6 + q * 0.08); return "Bare, clean metal."; },
   },
   {
-    id: "sand", name: "Sand to bare metal", group: "body", hours: 3, parts: 18, station: "bench", domain: "body", once: true,
+    id: "sand", name: "Sand to bare metal", group: "body", hours: 3, parts: 12, station: "bench", domain: "body", once: true,
     visible: (c) => !F(c).sanded, requires: () => null,
     apply: (c) => { F(c).sanded = true; return "Keyed for primer."; },
   },
   /* --- paint --- */
   {
-    id: "prime", name: "Prime & etch", group: "paint", hours: 2, parts: 62, station: "booth", domain: "paint", once: true,
+    id: "prime", name: "Prime & etch", group: "paint", hours: 2, parts: 40, station: "booth", domain: "paint", once: true,
     visible: (c) => !F(c).primed, requires: (c) => (!F(c).sanded ? "Strip to bare metal first" : F(c).glassOut ? null : "Remove glass first"),
     apply: (c, q) => { F(c).primed = true; set(c, "paint", 22 + q * 0.1); return "Etch + 2K primer."; },
   },
   {
-    id: "base", name: "Basecoat", group: "paint", hours: 5, parts: 190, station: "booth", domain: "paint", once: true,
+    id: "base", name: "Basecoat", group: "paint", hours: 5, parts: 85, station: "booth", domain: "paint", once: true,
     visible: (c) => F(c).primed && !F(c).basecoat, requires: () => null,
     apply: (c, q) => { F(c).basecoat = true; set(c, "paint", 38 + q * 0.2); return "Colour on."; },
   },
   {
-    id: "clear", name: "Clearcoat & bake", group: "paint", hours: 3, parts: 95, station: "booth", tier: 2, domain: "paint", once: true,
+    id: "clear", name: "Clearcoat & bake", group: "paint", hours: 3, parts: 60, station: "booth", tier: 2, domain: "paint", once: true,
     visible: (c) => F(c).basecoat && !F(c).clearcoat, requires: () => null,
     apply: (c, q) => { F(c).clearcoat = true; set(c, "paint", 52 + q * 0.42); return "Glass under clear."; },
   },
   {
-    id: "cut", name: "Colour sand & buff", group: "paint", hours: 2, parts: 35, station: "bench", domain: "paint", once: true,
+    id: "cut", name: "Colour sand & buff", group: "paint", hours: 2, parts: 22, station: "bench", domain: "paint", once: true,
     visible: (c) => F(c).clearcoat, requires: () => null,
     apply: (c, q) => { bump(c, "paint", 7 + q * 0.08); return "Mirror finish."; },
   },
@@ -329,33 +327,33 @@ export const TASKS: TaskDef[] = [
     apply: (c) => { F(c).seized = false; return c.cond.engine < 40 ? "Bores worn — rebuild advised." : "Journals within spec."; },
   },
   {
-    id: "rebuild", name: "Rebuild: bearings, rings, gaskets", group: "engine", hours: 10, parts: 430, station: "hoist", tier: 2, domain: "mech", once: true,
+    id: "rebuild", name: "Rebuild: bearings, rings, gaskets", group: "engine", hours: 10, parts: 200, station: "hoist", tier: 2, domain: "mech", once: true,
     visible: (c) => F(c).engineOnStand && done(c, "teardownEng"), requires: () => null,
     apply: (c, q) => { set(c, "engine", 52 + q * 0.47); F(c).engineRebuilt = true; c.engineKm = 0; return "Zeroed engine."; },
   },
   {
-    id: "refitEng", name: "Refit engine & gearbox", group: "engine", hours: 3, parts: 25, station: "hoist", domain: "mech", once: true,
+    id: "refitEng", name: "Refit engine & gearbox", group: "engine", hours: 3, parts: 15, station: "hoist", domain: "mech", once: true,
     visible: (c) => F(c).engineOnStand && done(c, "teardownEng"), requires: () => null,
     apply: (c) => { F(c).engineIn = true; F(c).engineOnStand = false; F(c).hoodOpen = false; bump(c, "engine", 5); return "Unit back in."; },
   },
   /* --- underbody --- */
   {
-    id: "susp", name: "Suspension overhaul", group: "mech", hours: 5, parts: 270, station: "lift", domain: "mech", once: true,
+    id: "susp", name: "Suspension overhaul", group: "mech", hours: 5, parts: 105, station: "lift", domain: "mech", once: true,
     visible: (c) => F(c).inspected, requires: (c) => (F(c).wheelsOff ? "Wheels are off — refit first" : null),
     apply: (c, q) => { set(c, "suspension", 42 + q * 0.52); return "Bushings & dampers new."; },
   },
   {
-    id: "brakesAll", name: "Brake overhaul", group: "mech", hours: 4, parts: 215, station: "lift", domain: "mech", once: true,
+    id: "brakesAll", name: "Brake overhaul", group: "mech", hours: 4, parts: 85, station: "lift", domain: "mech", once: true,
     visible: (c) => F(c).inspected, requires: (c) => (F(c).wheelsOff ? "Wheels are off — refit first" : null),
     apply: (c, q) => { set(c, "brakes", 42 + q * 0.52); return "Discs, drums, lines."; },
   },
   {
-    id: "steer", name: "Steering rack & linkages", group: "mech", hours: 3, parts: 150, station: "lift", domain: "mech", once: true,
+    id: "steer", name: "Steering rack & linkages", group: "mech", hours: 3, parts: 70, station: "lift", domain: "mech", once: true,
     visible: (c) => F(c).inspected, requires: () => null,
     apply: (c, q) => { set(c, "steering", 42 + q * 0.52); return "No more play."; },
   },
   {
-    id: "exhaust", name: "New exhaust system", group: "mech", hours: 2, parts: 135, station: "lift", domain: "mech", once: true,
+    id: "exhaust", name: "New exhaust system", group: "mech", hours: 2, parts: 60, station: "lift", domain: "mech", once: true,
     visible: (c) => F(c).inspected, requires: () => null,
     apply: (c) => { bump(c, "engine", 4); return "Stainless system on."; },
   },
@@ -366,17 +364,17 @@ export const TASKS: TaskDef[] = [
     apply: (c) => { F(c).wheelsOff = false; return "60 Nm, cross pattern."; },
   },
   {
-    id: "rinterior", name: "Clean & refit interior", group: "reassembly", hours: 3, parts: 55, domain: "gen", once: true,
+    id: "rinterior", name: "Clean & refit interior", group: "reassembly", hours: 3, parts: 35, domain: "gen", once: true,
     visible: (c) => F(c).interiorOut, requires: () => null,
     apply: (c, q) => { set(c, "interior", 40 + q * 0.5); F(c).interiorOut = false; return "Fresh & reassembled."; },
   },
   {
-    id: "rglass", name: "Refit glass & trim, new rubbers", group: "reassembly", hours: 1.5, parts: 28, station: "bench", domain: "gen", once: true,
+    id: "rglass", name: "Refit glass & trim, new rubbers", group: "reassembly", hours: 1.5, parts: 18, station: "bench", domain: "gen", once: true,
     visible: (c) => F(c).glassOut, requires: () => null,
     apply: (c, q) => { F(c).glassOut = false; bump(c, "body", 3 + q * 0.04); return "Sealed tight."; },
   },
   {
-    id: "firstStart", name: "All fluids & first start", group: "reassembly", hours: 1.5, parts: 40, station: "bench", domain: "mech", once: true,
+    id: "firstStart", name: "All fluids & first start", group: "reassembly", hours: 1.5, parts: 25, station: "bench", domain: "mech", once: true,
     visible: (c) => !F(c).firstStart,
     requires: (c) => (!F(c).engineIn ? "Engine not fitted" : F(c).seized ? "Engine still seized" : null),
     apply: (c) => { F(c).firstStart = true; F(c).runs = true; bump(c, "engine", 4); bump(c, "electrical", 4); return "Fires on the second crank."; },
@@ -388,17 +386,17 @@ export const TASKS: TaskDef[] = [
   },
   /* --- certification --- */
   {
-    id: "align", name: "Wheel alignment", group: "cert", hours: 1.5, parts: 55, station: "align", domain: "mech", once: true,
+    id: "align", name: "Wheel alignment", group: "cert", hours: 1.5, parts: 35, station: "align", domain: "mech", once: true,
     visible: (c) => F(c).roadTested, requires: () => null,
     apply: (c, q) => { set(c, "steering", Math.max(c.cond.steering, 68) + q * 0.2); return "Set to factory spec."; },
   },
   {
-    id: "dynoRun", name: "Dyno tune & certificate", group: "cert", hours: 2, parts: 85, station: "dyno", domain: "mech", once: true,
+    id: "dynoRun", name: "Dyno tune & certificate", group: "cert", hours: 2, parts: 45, station: "dyno", domain: "mech", once: true,
     visible: (c) => F(c).roadTested, requires: (c) => (c.cond.engine < 55 ? "Engine too tired for the dyno" : null),
     apply: (c, q) => { bump(c, "engine", 5 + q * 0.05); F(c).certified = true; return "Certified on the rollers."; },
   },
   {
-    id: "detail", name: "Final detail & photos", group: "cert", hours: 3, parts: 60, domain: "gen", once: true,
+    id: "detail", name: "Final detail & photos", group: "cert", hours: 3, parts: 35, domain: "gen", once: true,
     visible: () => true, requires: (c) => (F(c).interiorOut ? "Interior is stripped" : null),
     apply: (c) => { bump(c, "paint", 4); bump(c, "interior", 5); return "Show-ready."; },
   },
@@ -439,43 +437,43 @@ const ARCH: Archetype[] = [
   {
     kind: "classified", title: "Single owner, garaged", sellers: ["Estate sale", "Pensioner's car", "Family hand-down"],
     cond: { engine: [55, 80], structure: [55, 78], body: [55, 76], paint: [38, 62], interior: [50, 75], suspension: [48, 70], brakes: [40, 65], steering: [50, 72], electrical: [50, 74] },
-    priceF: [0.95, 1.08], pros: ["Single owner", "Service book", "Garage kept"], cons: ["Faded paint"], hidden: [],
+    priceF: [0.62, 0.78], pros: ["Single owner", "Service book", "Garage kept"], cons: ["Faded paint"], hidden: [],
   },
   {
     kind: "classified", title: "Honest daily driver", sellers: ["Private seller", "Second owner", "Commuter sale"],
     cond: { engine: [42, 62], structure: [45, 65], body: [42, 62], paint: [35, 55], interior: [40, 60], suspension: [38, 58], brakes: [32, 55], steering: [42, 60], electrical: [42, 62] },
-    priceF: [0.86, 0.98], pros: ["Runs well", "New TÜV"], cons: ["Stone chips", "Worn seats"], hidden: ["Exhaust hanger cracked"],
+    priceF: [0.52, 0.66], pros: ["Runs well", "New TÜV"], cons: ["Stone chips", "Worn seats"], hidden: ["Exhaust hanger cracked"],
   },
   {
     kind: "classified", title: "Motorway commuter", sellers: ["Company sale", "High-mile bargain", "Courier's old van-alternative"],
     cond: { engine: [24, 44], structure: [55, 75], body: [55, 74], paint: [42, 62], interior: [38, 58], suspension: [30, 50], brakes: [28, 48], steering: [40, 60], electrical: [45, 65] },
-    priceF: [0.72, 0.86], pros: ["Rust-free shell", "Long-distance engine"], cons: ["Very high mileage", "Tired engine"], hidden: ["Gearbox bearing noisy"],
+    priceF: [0.42, 0.54], pros: ["Rust-free shell", "Long-distance engine"], cons: ["Very high mileage", "Tired engine"], hidden: ["Gearbox bearing noisy"],
   },
   {
     kind: "classified", title: "Weekend project", sellers: ["Bought, never finished", "Barn sale", "Moving abroad"],
     cond: { engine: [40, 60], structure: [38, 58], body: [32, 52], paint: [25, 45], interior: [35, 55], suspension: [35, 55], brakes: [30, 50], steering: [38, 58], electrical: [38, 58] },
-    priceF: [0.78, 0.9], pros: ["Solid base", "All parts present"], cons: ["Surface rust", "Stood 2 years"], hidden: ["Sills rotting inside"],
+    priceF: [0.44, 0.56], pros: ["Solid base", "All parts present"], cons: ["Surface rust", "Stood 2 years"], hidden: ["Sills rotting inside"],
   },
   {
     kind: "classified", title: "Crash survivor", sellers: ["Insurance write-off", "Low-speed shunt", "Parking damage"],
     cond: { engine: [52, 72], structure: [28, 48], body: [10, 28], paint: [10, 26], interior: [45, 65], suspension: [35, 55], brakes: [40, 60], steering: [35, 55], electrical: [40, 60] },
-    priceF: [0.62, 0.78], pros: ["Good engine", "Straight floor pans"], cons: ["Front-end damage", "Bent wing"], hidden: ["Chassis leg kinked"],
+    priceF: [0.36, 0.48], pros: ["Good engine", "Straight floor pans"], cons: ["Front-end damage", "Bent wing"], hidden: ["Chassis leg kinked"],
   },
   {
     kind: "junk", title: "Barn find", sellers: ["Junkyard row C", "Farm shed clear-out", "Inherited barn"],
     cond: { engine: [14, 32], structure: [30, 55], body: [35, 58], paint: [15, 35], interior: [12, 30], suspension: [25, 45], brakes: [18, 38], steering: [30, 50], electrical: [15, 35] },
-    priceF: [0.45, 0.58], pros: ["Low mileage", "Original paint", "No winter salt"], cons: ["Engine seized", "Mouldy interior", "Flat tyres"], hidden: ["Floor pans rotted", "Mice nest in heater"],
+    priceF: [0.3, 0.4], pros: ["Low mileage", "Original paint", "No winter salt"], cons: ["Engine seized", "Mouldy interior", "Flat tyres"], hidden: ["Floor pans rotted", "Mice nest in heater"],
     flags: { seized: true, runs: false },
   },
   {
     kind: "junk", title: "Rust shell", sellers: ["Junkyard row A", "Field car", "Salt-belt import"],
     cond: { engine: [28, 50], structure: [8, 26], body: [14, 34], paint: [10, 26], interior: [15, 35], suspension: [22, 42], brakes: [16, 36], steering: [28, 48], electrical: [25, 45] },
-    priceF: [0.34, 0.46], pros: ["Runs", "Cheap"], cons: ["Heavy rust", "Floors soft"], hidden: ["Structural rot in rails"],
+    priceF: [0.22, 0.3], pros: ["Runs", "Cheap"], cons: ["Heavy rust", "Floors soft"], hidden: ["Structural rot in rails"],
   },
   {
     kind: "junk", title: "Parts car", sellers: ["Junkyard row F", "Donor special", "Mechanic's spare"],
     cond: { engine: [6, 18], structure: [30, 52], body: [22, 42], paint: [12, 28], interior: [20, 40], suspension: [25, 45], brakes: [20, 40], steering: [25, 45], electrical: [22, 42] },
-    priceF: [0.3, 0.4], pros: ["Cheap parts source", "Complete shell"], cons: ["Blown engine"], hidden: ["Rod knock, seized at 3 cylinders"],
+    priceF: [0.18, 0.26], pros: ["Cheap parts source", "Complete shell"], cons: ["Blown engine"], hidden: ["Rod knock, seized at 3 cylinders"],
     flags: { seized: true, runs: false },
   },
 ];

@@ -1,5 +1,5 @@
 import type {
-  Car, CarFlags, Listing, ListingKind, Staff, StationDefId, SystemId, TrimId,
+  Car, CarFlags, Listing, ListingKind, ModelId, Staff, StationDefId, SystemId, TrimId,
 } from "./types";
 
 /* ---------- RNG ---------- */
@@ -17,14 +17,48 @@ export const ri = (r: () => number, a: number, b: number) => Math.round(rnd(r, a
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const fmt = (n: number) => `${Math.round(n).toLocaleString("de-DE")} DM`;
 
-/* ---------- The car: Fuchs 110 (1981–1989) ---------- */
-export interface TrimSpec {
-  id: TrimId; name: string; engine: string; hp: number; base: number; newPrice: number;
+/* ---------- The cars ---------- */
+export interface ModelSpec {
+  id: ModelId; brand: string; name: string; body: string; years: string;
+  trims: TrimId[]; colors: { hex: string; name: string }[];
 }
+export interface TrimSpec {
+  id: TrimId; model: ModelId; name: string; engine: string; hp: number; base: number; newPrice: number;
+}
+export const MODELS: Record<ModelId, ModelSpec> = {
+  fuchs: {
+    id: "fuchs", brand: "Fuchs", name: "Fuchs 110", body: "3-door hatchback", years: "1981–1989",
+    trims: ["S", "GL", "GTi"],
+    colors: [
+      { hex: "#d8dadc", name: "Alpine White" }, { hex: "#a62f24", name: "Mars Red" },
+      { hex: "#2f5d8a", name: "Kolibri Blue" }, { hex: "#b9bec2", name: "Atlas Silver" },
+      { hex: "#2e5339", name: "Forest Green" }, { hex: "#23252a", name: "Night Black" },
+      { hex: "#c25e2e", name: "Inca Orange" }, { hex: "#7a3b52", name: "Damson Violet" },
+    ],
+  },
+  falcon: {
+    id: "falcon", brand: "Ford", name: "Falcon", body: "4-door sedan", years: "1982–1990",
+    trims: ["GLi", "Fairmont", "Ghia"],
+    colors: [
+      { hex: "#e8eae7", name: "Arctic White" }, { hex: "#2e5d8f", name: "Reef Blue" },
+      { hex: "#b9cfc2", name: "Cool Mint" }, { hex: "#cbb98f", name: "Champagne" },
+      { hex: "#6e1f2a", name: "Bordeaux Red" }, { hex: "#4a4e54", name: "Gunmetal Grey" },
+      { hex: "#3a7ca5", name: "Sorrento Blue" }, { hex: "#23252a", name: "Night Black" },
+    ],
+  },
+};
 export const TRIMS: Record<TrimId, TrimSpec> = {
-  S:   { id: "S",   name: "Fuchs 110 S",   engine: "1.0 carb",  hp: 40, base: 3200, newPrice: 9400 },
-  GL:  { id: "GL",  name: "Fuchs 110 GL",  engine: "1.2 carb",  hp: 55, base: 4200, newPrice: 11900 },
-  GTi: { id: "GTi", name: "Fuchs 110 GTi", engine: "1.3 inj.",  hp: 72, base: 6400, newPrice: 15600 },
+  S:        { id: "S",        model: "fuchs",  name: "Fuchs 110 S",               engine: "1.0 carb", hp: 40,  base: 3200, newPrice: 9400 },
+  GL:       { id: "GL",       model: "fuchs",  name: "Fuchs 110 GL",              engine: "1.2 carb", hp: 55,  base: 4200, newPrice: 11900 },
+  GTi:      { id: "GTi",      model: "fuchs",  name: "Fuchs 110 GTi",             engine: "1.3 inj.", hp: 72,  base: 6400, newPrice: 15600 },
+  GLi:      { id: "GLi",      model: "falcon", name: "Ford Falcon GLi",           engine: "3.9 EFI",  hp: 122, base: 4800, newPrice: 21400 },
+  Fairmont: { id: "Fairmont", model: "falcon", name: "Ford Falcon Fairmont",      engine: "3.9 EFI",  hp: 122, base: 5900, newPrice: 26900 },
+  Ghia:     { id: "Ghia",     model: "falcon", name: "Ford Falcon Fairmont Ghia", engine: "3.9 EFI",  hp: 137, base: 7400, newPrice: 31800 },
+};
+/** Flagship trims attract collectors. */
+export const isFlagship = (t: TrimId) => t === "GTi" || t === "Ghia";
+export const TRIM_SHORT: Record<TrimId, string> = {
+  S: "S", GL: "GL", GTi: "GTi", GLi: "GLi", Fairmont: "FMT", Ghia: "GHIA",
 };
 
 export const SYSTEMS: { id: SystemId; label: string; weight: number }[] = [
@@ -39,16 +73,7 @@ export const SYSTEMS: { id: SystemId; label: string; weight: number }[] = [
   { id: "steering",   label: "Steering",   weight: 0.05 },
 ];
 
-export const COLORS: { hex: string; name: string }[] = [
-  { hex: "#d8dadc", name: "Alpine White" },
-  { hex: "#a62f24", name: "Mars Red" },
-  { hex: "#2f5d8a", name: "Kolibri Blue" },
-  { hex: "#b9bec2", name: "Atlas Silver" },
-  { hex: "#2e5339", name: "Forest Green" },
-  { hex: "#23252a", name: "Night Black" },
-  { hex: "#c25e2e", name: "Inca Orange" },
-  { hex: "#7a3b52", name: "Damson Violet" },
-];
+
 
 export const OPTION_DEFS: { key: keyof Car["options"]; label: string; add: number }[] = [
   { key: "sunroof",  label: "Sliding sunroof", add: 190 },
@@ -195,8 +220,10 @@ export function sellFraction(c: Car): { mult: number; kind: "collector" | "enthu
 
   // craft premium — only earned by real work (craft sits at 35 untouched)
   const prem = craft > 42 ? Math.min(0.65, (craft - 42) * 0.016) : 0;
+  // collectors pay a premium for flagship trims in good shape
+  const flagship = isFlagship(c.trim) && avg >= 70 ? 0.08 : 0;
 
-  const mult = clamp(base + prem - defect, 0.12, 1.3);
+  const mult = clamp(base + prem + flagship - defect, 0.12, 1.3);
 
   let kind: "collector" | "enthusiast" | "private" | "dealer" | "scrap";
   if (mult >= 1.0) kind = "collector";
@@ -289,7 +316,7 @@ export const TASKS: TaskDef[] = [
     id: "carb", name: "Fuel system service", group: "quick", hours: 2.5, parts: 35, station: "bench", domain: "mech", once: true,
     visible: () => true,
     requires: (c) => (!F(c).engineIn ? "Engine not fitted" : F(c).seized ? "Engine is seized" : null),
-    apply: (c) => { bump(c, "engine", 9); return c.trim === "GTi" ? "Injection serviced." : "Carburettor rebuilt."; },
+    apply: (c) => { bump(c, "engine", 9); return c.model === "falcon" || c.trim === "GTi" ? "Injection serviced." : "Carburettor rebuilt."; },
   },
   {
     id: "pads", name: "Brake pads, front axle", group: "quick", hours: 2, parts: 40, station: "bench", domain: "mech", once: true,
@@ -493,6 +520,8 @@ interface Archetype {
   cond: Partial<Record<SystemId, [number, number]>>;
   priceF: [number, number]; pros: string[]; cons: string[];
   hidden: string[]; flags?: Partial<CarFlags>;
+  models?: ModelId[];          // restrict to certain models
+  kmRange?: [number, number];  // forced mileage band (fleet cars etc.)
 }
 const ARCH: Archetype[] = [
   {
@@ -537,18 +566,52 @@ const ARCH: Archetype[] = [
     priceF: [0.18, 0.26], pros: ["Cheap parts source", "Complete shell"], cons: ["Blown engine"], hidden: ["Rod knock, seized at 3 cylinders"],
     flags: { seized: true, runs: false },
   },
+  /* --- Falcon-only archetypes --- */
+  {
+    kind: "classified", title: "Ex-fleet taxi", sellers: ["Fleet disposal", "Taxi stand sale", "Company auction"],
+    cond: { engine: [45, 72], structure: [45, 65], body: [40, 60], paint: [20, 40], interior: [15, 35], suspension: [25, 45], brakes: [25, 45], steering: [38, 58], electrical: [40, 60] },
+    priceF: [0.34, 0.44], pros: ["The six just keeps going", "Full service history"], cons: ["300k+ on the clock", "Taxi-worn interior"], hidden: ["Sagged rear springs"],
+    models: ["falcon"], kmRange: [280000, 420000],
+  },
+  {
+    kind: "classified", title: "Salt-free import", sellers: ["Aussie importer", "Container fresh", "Down-under classic"],
+    cond: { engine: [45, 68], structure: [62, 82], body: [58, 78], paint: [12, 32], interior: [40, 62], suspension: [35, 55], brakes: [35, 55], steering: [45, 65], electrical: [42, 62] },
+    priceF: [0.48, 0.6], pros: ["No winter salt — solid shell", "Original drivetrain"], cons: ["Sun-scorched paint", "Left-hand converted"], hidden: ["Sun-rotted parcel shelf"],
+    models: ["falcon"], kmRange: [90000, 210000],
+  },
+  {
+    kind: "junk", title: "Highway patrol car", sellers: ["Government auction", "Pursuit vehicle", "Impound sale"],
+    cond: { engine: [30, 55], structure: [35, 55], body: [28, 48], paint: [15, 35], interior: [18, 38], suspension: [20, 40], brakes: [18, 38], steering: [35, 55], electrical: [30, 50] },
+    priceF: [0.26, 0.36], pros: ["Pursuit-spec drivetrain", "Straight body"], cons: ["Led a hard life", "Hole in the headliner"], hidden: ["Coolant seep at the head gasket"],
+    models: ["falcon"], kmRange: [200000, 350000],
+  },
 ];
 
 function rollListing(id: number, r: () => number, kind: ListingKind, rep: number): Listing {
-  const pool = ARCH.filter((a) => a.kind === kind);
+  // model roll: Falcons are rarer on classifieds, common in junkyard rows (cheap big used sedans)
+  const falconP = kind === "junk" ? 0.42 : 0.22;
+  const model: ModelId = r() < falconP ? "falcon" : "fuchs";
+
+  const pool = ARCH.filter((a) => a.kind === kind && (!a.models || a.models.includes(model)));
   const a = pool[ri(r, 0, pool.length - 1)];
+
   const trimRoll = r();
-  const gtiP = 0.12 + Math.min(0.13, rep / 500);
-  const trim: TrimId = trimRoll < gtiP ? "GTi" : trimRoll < gtiP + 0.35 ? "GL" : "S";
-  const year = ri(r, 1981, 1989);
-  const kmBase = kind === "junk" ? rnd(r, 60000, 190000) : rnd(r, 45000, 260000);
-  const km = a.title === "Barn find" ? ri(r, 28, 84) * 1000 : Math.round(kmBase / 100) * 100;
-  const color = COLORS[ri(r, 0, COLORS.length - 1)];
+  let trim: TrimId;
+  if (model === "fuchs") {
+    const gtiP = 0.12 + Math.min(0.13, rep / 500);
+    trim = trimRoll < gtiP ? "GTi" : trimRoll < gtiP + 0.35 ? "GL" : "S";
+  } else {
+    const ghiaP = 0.14 + Math.min(0.12, rep / 500);
+    trim = trimRoll < ghiaP ? "Ghia" : trimRoll < ghiaP + 0.4 ? "Fairmont" : "GLi";
+  }
+  const year = ri(r, model === "fuchs" ? 1981 : 1982, model === "fuchs" ? 1989 : 1990);
+  let km = kind === "junk" ? rnd(r, 60000, 190000) : rnd(r, 45000, 260000);
+  if (model === "falcon") km = kind === "junk" ? rnd(r, 90000, 260000) : rnd(r, 70000, 240000); // sixes rack up miles
+  if (a.title === "Barn find") km = ri(r, 28, 84) * 1000;
+  if (a.kmRange) km = rnd(r, a.kmRange[0], a.kmRange[1]);
+  km = Math.round(km / 100) * 100;
+  const palette = MODELS[model].colors;
+  const color = palette[ri(r, 0, palette.length - 1)];
   const cond = {} as Record<SystemId, number>;
   const repBonus = Math.min(18, rep / 4);
   for (const s of SYSTEMS) {
@@ -556,11 +619,14 @@ function rollListing(id: number, r: () => number, kind: ListingKind, rep: number
     cond[s.id] = clamp(Math.round(rnd(r, range[0], range[1]) + repBonus * 0.4), 4, 92);
   }
   const options: Car["options"] = {
-    sunroof: r() < 0.25, alloys: trim === "GTi" ? true : r() < 0.18,
-    metallic: r() < 0.3, sports: trim === "GTi" ? true : r() < 0.12, radio: r() < 0.5,
+    sunroof: model === "falcon" ? trim !== "GLi" && r() < 0.45 : r() < 0.25,
+    alloys: trim === "GTi" || trim === "Ghia" ? true : model === "falcon" ? trim === "Fairmont" ? r() < 0.6 : r() < 0.12 : r() < 0.18,
+    metallic: r() < (model === "falcon" ? 0.55 : 0.3), // Falcon metallics were the norm
+    sports: trim === "GTi" ? true : trim === "Ghia" ? r() < 0.55 : r() < 0.12,
+    radio: r() < (model === "falcon" ? 0.8 : 0.5),
   };
   const fake: Car = {
-    id: -1, trim, year, colorHex: color.hex, colorName: color.name, km, engineKm: km,
+    id: -1, model, trim, year, colorHex: color.hex, colorName: color.name, km, engineKm: km,
     plate: "", pricePaid: 0, invested: 0, options, cond, flags: { ...blankFlags(), ...(a.flags ?? {}) },
     hidden: [], done: [], craft: [], spot: 0, x: 0, z: 0, rot: 0, tx: 0, tz: 0, trot: 0,
     dockedStation: null, offers: [], offerTimer: 0, queue: [], history: [],
@@ -573,7 +639,7 @@ function rollListing(id: number, r: () => number, kind: ListingKind, rep: number
   const sf = sellFraction(fake);
   return {
     id, kind, title: a.title, seller: a.sellers[ri(r, 0, a.sellers.length - 1)],
-    trim, year, km, colorHex: color.hex, colorName: color.name, price,
+    model, trim, year, km, colorHex: color.hex, colorName: color.name, price,
     lo: Math.round((v * sf.mult * 0.85) / 10) * 10, hi: Math.round((v * sf.mult * 1.25) / 10) * 10,
     pros: a.pros.filter(() => r() < 0.85).slice(0, 2),
     cons: a.cons.filter(() => r() < 0.85).slice(0, 2),

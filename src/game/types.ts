@@ -1,4 +1,5 @@
-export type TrimId = "S" | "GL" | "GTi";
+export type ModelId = "fuchs" | "falcon";
+export type TrimId = "S" | "GL" | "GTi" | "GLi" | "Fairmont" | "Ghia";
 
 export type SystemId =
   | "engine" | "structure" | "body" | "paint" | "suspension"
@@ -39,6 +40,7 @@ export interface Offer {
 
 export interface Car {
   id: number;
+  model: ModelId;
   trim: TrimId;
   year: number;
   colorHex: string;
@@ -105,6 +107,7 @@ export interface Listing {
   kind: ListingKind;
   title: string;
   seller: string;
+  model: ModelId;
   trim: TrimId;
   year: number;
   km: number;

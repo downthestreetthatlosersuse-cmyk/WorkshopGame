@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useGame } from "../game/store";
-import { TRIMS, fmt } from "../game/data";
+import { TRIMS, fmt, isFlagship } from "../game/data";
+import type { ModelId } from "../game/types";
 import { Btn, CarTop, Modal, Tag } from "./Bits";
 
 export function MarketModal() {
@@ -11,9 +12,10 @@ export function MarketModal() {
   const buyCar = useGame((s) => s.buyCar);
   const openModal = useGame((s) => s.openModal);
   const [tab, setTab] = useState<"classified" | "junk">("classified");
+  const [modelFilter, setModelFilter] = useState<ModelId | "all">("all");
 
   const freeSpots = spots - cars.length;
-  const pool = listings.filter((l) => l.kind === tab);
+  const pool = listings.filter((l) => l.kind === tab && (modelFilter === "all" || l.model === modelFilter));
 
   return (
     <Modal
@@ -36,6 +38,21 @@ export function MarketModal() {
         ))}
       </div>
 
+      <div className="flex items-center gap-1.5 border-b border-line bg-panel px-3 py-1.5">
+        <span className="text-[9px] uppercase tracking-[0.18em] text-fog">Model</span>
+        {([["all", "All"], ["fuchs", "Fuchs 110"], ["falcon", "Ford Falcon"]] as const).map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setModelFilter(k)}
+            className={`clip-tag border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+              modelFilter === k ? "border-amber bg-amber text-ink" : "border-line2 bg-panel2 text-fog hover:text-amber2 hover:border-amber/60"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 gap-2.5 p-3 md:grid-cols-2 xl:grid-cols-3">
         {pool.map((l) => {
           const trim = TRIMS[l.trim];
@@ -44,11 +61,11 @@ export function MarketModal() {
           return (
             <div key={l.id} className="rise flex flex-col border border-line bg-panel2 transition-colors hover:border-amber/50">
               <div className="flex gap-3 p-2.5 pb-1.5">
-                <CarTop color={l.colorHex} alloys={l.options.alloys} sunroof={l.options.sunroof} gti={l.trim === "GTi"} rust={rust} size={58} />
+                <CarTop model={l.model} color={l.colorHex} alloys={l.options.alloys} sunroof={l.options.sunroof} gti={l.trim === "GTi"} rust={rust} size={l.model === "falcon" ? 50 : 58} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-[13px] font-bold text-snow">{trim.name}</span>
-                    <Tag tone={l.trim === "GTi" ? "amber" : "fog"}>{l.trim}</Tag>
+                    <Tag tone={isFlagship(l.trim) ? "amber" : "fog"}>{l.trim}</Tag>
                   </div>
                   <div className="mt-0.5 text-[11px] text-fog">
                     {l.year} · <span className="num">{Math.round(l.km / 1000)}k km</span> · {l.colorName}

@@ -119,9 +119,57 @@ export function SectionHead({ children }: { children: ReactNode }) {
 }
 
 /* ---------- schematic top-view car (market cards) ---------- */
-export function CarTop({ color, alloys, sunroof, gti, rust = 0.3, size = 64 }: {
-  color: string; alloys: boolean; sunroof: boolean; gti: boolean; rust?: number; size?: number;
+export function CarTop({ color, alloys, sunroof, gti, rust = 0.3, size = 64, model = "fuchs" }: {
+  color: string; alloys: boolean; sunroof: boolean; gti: boolean; rust?: number; size?: number; model?: "fuchs" | "falcon";
 }) {
+  if (model === "falcon") {
+    const rustSpots = rust > 0.15 ? (
+      <g opacity={Math.min(0.85, rust)}>
+        <ellipse cx="28" cy="200" rx="9" ry="15" fill="#6b3f22" />
+        <ellipse cx="100" cy="90" rx="8" ry="12" fill="#7a4522" />
+        <ellipse cx="38" cy="70" rx="7" ry="9" fill="#6b3f22" />
+        <ellipse cx="96" cy="250" rx="8" ry="11" fill="#7a4522" />
+      </g>
+    ) : null;
+    return (
+      <svg width={size} height={size * 2.2} viewBox="0 0 128 282" className="shrink-0">
+        {/* wheels */}
+        {[[18, 62], [110, 62], [18, 214], [110, 214]].map(([x, y], i) => (
+          <rect key={i} x={x - 8} y={y - 18} width="16" height="36" rx="5" fill="#181a1d" />
+        ))}
+        {alloys && [[18, 62], [110, 62], [18, 214], [110, 214]].map(([x, y], i) => (
+          <rect key={`a${i}`} x={x - 5} y={y - 13} width="10" height="26" rx="4" fill="#9aa1a8" />
+        ))}
+        {/* long three-box body */}
+        <path d="M26 12 Q64 2 102 12 L106 70 L104 150 L104 220 L102 258 Q64 274 26 258 L24 220 L24 150 L22 70 Z" fill={color} stroke="#14171b" strokeWidth="3" />
+        {/* chrome bumpers */}
+        <rect x="28" y="4" width="72" height="6" rx="2" fill="#c9ced3" stroke="#14171b" strokeWidth="1.5" />
+        <rect x="28" y="262" width="72" height="6" rx="2" fill="#c9ced3" stroke="#14171b" strokeWidth="1.5" />
+        {/* grille + headlights */}
+        <rect x="40" y="13" width="48" height="8" rx="2" fill="#20262c" stroke="#14171b" strokeWidth="1.5" />
+        <rect x="26" y="14" width="12" height="7" rx="2" fill="#e8e3c8" />
+        <rect x="90" y="14" width="12" height="7" rx="2" fill="#e8e3c8" />
+        {/* hood shut line */}
+        <path d="M30 52 Q64 46 98 52" fill="none" stroke="#14171b" strokeWidth="2" opacity="0.6" />
+        {/* windshield */}
+        <path d="M32 88 L96 88 L88 116 L40 116 Z" fill="#20262c" stroke="#14171b" strokeWidth="2" />
+        {/* roof */}
+        <rect x="38" y="118" width="52" height="62" fill={color} stroke="#14171b" strokeWidth="2" />
+        {sunroof && <rect x="48" y="126" width="32" height="26" rx="3" fill="#1a2026" stroke="#14171b" strokeWidth="2" />}
+        {/* rear glass */}
+        <path d="M40 182 L88 182 L96 206 L32 206 Z" fill="#20262c" stroke="#14171b" strokeWidth="2" />
+        {/* boot shut line */}
+        <path d="M30 224 Q64 218 98 224" fill="none" stroke="#14171b" strokeWidth="2" opacity="0.6" />
+        {/* taillights */}
+        <rect x="26" y="252" width="20" height="8" rx="2" fill="#8c1f1a" />
+        <rect x="82" y="252" width="20" height="8" rx="2" fill="#8c1f1a" />
+        {/* chrome beltline */}
+        <rect x="24" y="108" width="3" height="120" fill="#c9ced3" opacity="0.85" />
+        <rect x="101" y="108" width="3" height="120" fill="#c9ced3" opacity="0.85" />
+        {rustSpots}
+      </svg>
+    );
+  }
   const rustSpots = rust > 0.15 ? (
     <g opacity={Math.min(0.85, rust)}>
       <ellipse cx="30" cy="150" rx="9" ry="14" fill="#6b3f22" />

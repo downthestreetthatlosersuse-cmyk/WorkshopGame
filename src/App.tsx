@@ -27,7 +27,7 @@ function StartScreen() {
           RUST<span className="text-amber2">LINE</span>
         </h1>
         <p className="mt-2 max-w-[520px] text-[13px] leading-relaxed text-fog">
-          Buy tired Fuchs 110 hatchbacks off the classifieds and the junkyard rows. Strip, weld, paint and
+          Buy tired Fuchs 110 hatchbacks and big Ford Falcon sedans off the classifieds and the junkyard rows. Strip, weld, paint and
           rebuild them by hand — then grow from a backyard lock-up into a high-tech restoration hall with a
           crew, a paint booth and a dyno cell.
         </p>

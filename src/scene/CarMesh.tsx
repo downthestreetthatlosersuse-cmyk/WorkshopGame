@@ -100,7 +100,7 @@ function Wheel({ x, z, alloy }: { x: number; z: number; alloy: boolean }) {
   );
 }
 
-function Sparks({ on }: { on: boolean }) {
+export function Sparks({ on }: { on: boolean }) {
   const ref = useRef<THREE.Points>(null);
   const data = useMemo(() => {
     const n = 42;
@@ -142,7 +142,7 @@ function Sparks({ on }: { on: boolean }) {
   );
 }
 
-function Mist({ on, color }: { on: boolean; color: string }) {
+export function Mist({ on, color }: { on: boolean; color: string }) {
   const ref = useRef<THREE.Mesh>(null);
   useFrame((state) => {
     if (!ref.current) return;

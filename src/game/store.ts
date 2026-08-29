@@ -55,7 +55,7 @@ let toastId = 1;
 
 function makeCar(id: number, l: Listing, spot: number, spotPos: [number, number], W: number, H: number): Car {
   return {
-    id, trim: l.trim, year: l.year, colorHex: l.colorHex, colorName: l.colorName,
+    id, model: l.model, trim: l.trim, year: l.year, colorHex: l.colorHex, colorName: l.colorName,
     km: l.km, engineKm: l.km, plate: plate(Math.random),
     pricePaid: l.price, invested: 0, options: { ...l.options },
     cond: { ...l.cond }, flags: { ...defaultFlags(), ...l.flags, runs: !(l.flags?.seized) && l.cond.engine > 18 },
@@ -248,7 +248,7 @@ export const useGame = create<Store>()((set, get) => {
       if (!raw) return false;
       try {
         const data = JSON.parse(raw);
-        set({ ...initState(), ...data, started: true, speed: 1, youJob: null, spots: ((data.spots?.length ? data.spots : GARAGES[data.garageLevel].spots) as [number, number][]).map((p) => [p[0], p[1]] as [number, number]), toasts: [{ id: toastId++, kind: "info", text: `Welcome back — day ${data.day}, ${fmt(data.cash)} in the till.` }], placing: null, movingStation: null, layoutMode: false, movingSpot: null, modal: null, selCar: null, selStation: null });
+        set({ ...initState(), ...data, started: true, speed: 1, youJob: null, cars: (data.cars as Car[]).map((c) => ({ ...c, model: c.model ?? "fuchs" })), spots: ((data.spots?.length ? data.spots : GARAGES[data.garageLevel].spots) as [number, number][]).map((p) => [p[0], p[1]] as [number, number]), toasts: [{ id: toastId++, kind: "info", text: `Welcome back — day ${data.day}, ${fmt(data.cash)} in the till.` }], placing: null, movingStation: null, layoutMode: false, movingSpot: null, modal: null, selCar: null, selStation: null });
         return true;
       } catch {
         return false;

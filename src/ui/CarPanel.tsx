@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useGame } from "../game/store";
 import {
   GROUP_LABEL, HIDDEN_FIX, OPTION_DEFS, SYSTEMS, STATION_DEFS, TASKS, TRIMS,
-  computeQuality, fmt, sellFraction, skillFor, taskById, valueOf,
+  computeQuality, fmt, isFlagship, sellFraction, skillFor, taskById, valueOf,
   type TaskGroup,
 } from "../game/data";
 import type { Car } from "../game/types";
@@ -81,7 +81,7 @@ function Panel({ car }: { car: Car }) {
             <div className="flex items-center gap-2">
               <span className="inline-block h-3.5 w-3.5 shrink-0 border border-black/40" style={{ background: car.colorHex }} />
               <span className="truncate font-display text-[16px] font-bold tracking-wide text-snow">{trim.name}</span>
-              <Tag tone={car.trim === "GTi" ? "amber" : "fog"}>{car.trim}</Tag>
+              <Tag tone={isFlagship(car.trim) ? "amber" : "fog"}>{car.trim}</Tag>
             </div>
             <div className="mt-0.5 truncate text-[11px] text-fog">
               {car.year} · {car.colorName} · <span className="num">{Math.round(car.km / 1000)}k km</span> · {car.plate}

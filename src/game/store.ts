@@ -485,8 +485,10 @@ export const useGame = create<Store>()((set, get) => {
       const task = taskById(job.taskId);
       car.queue = car.queue.filter((id) => id !== jobId);
       s.jobs = s.jobs.filter((j) => j.id !== jobId);
+      // nothing left to do — send it back to its bay instead of leaving it stranded
+      if (!car.queue.length) sendCarHome(s, car);
       s.ledger.push({ day: s.day, label: `Parts returned: ${task.name}`, amt: task.parts });
-      set({ cash: s.cash + task.parts });
+      set({ cash: s.cash + task.parts, cars: [...s.cars] });
       pushToast("info", `Cancelled “${task.name}” — parts refunded.`);
     },
 
@@ -621,11 +623,15 @@ export const useGame = create<Store>()((set, get) => {
     if (s.youJob != null && !s.jobs.some((j) => j.id === s.youJob)) s.youJob = null;
     for (const w of s.staff) if (w.job != null && !s.jobs.some((j) => j.id === w.job)) w.job = null;
 
-      // move cars toward targets (car driving speed ~ tiles per game hour)
+      // move cars toward targets (car driving speed ~ tiles per game hour).
+      // A car that can't drive — engine out, seized, dead, or on dollies — is
+      // pushed/rolled by hand at walking pace instead of teleporting under power.
       for (const car of s.cars) {
         const dx = car.tx - car.x, dz = car.tz - car.z;
         const dist = Math.hypot(dx, dz);
-        const step = Math.min(dist, 26 * dtH);
+        const canDrive = car.flags.engineIn && car.flags.runs && !car.flags.wheelsOff;
+        const speed = canDrive ? 26 : 6;
+        const step = Math.min(dist, speed * dtH);
         if (dist > 0.01) {
           car.x += (dx / dist) * step;
           car.z += (dz / dist) * step;

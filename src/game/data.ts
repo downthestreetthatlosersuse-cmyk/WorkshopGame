@@ -351,7 +351,7 @@ export const TASKS: TaskDef[] = [
   },
   {
     id: "blast", name: "Blast shell to bare metal", group: "body", hours: 2, parts: 22, station: "blast", domain: "body", once: true,
-    visible: (c) => !F(c).blasted, requires: (c) => (c.cond.structure < 45 ? "Fix the structure first" : null),
+    visible: (c) => !F(c).blasted, requires: (c) => (c.cond.structure < 45 ? "Fix the structure first" : F(c).glassOut ? null : "Remove glass & trim first"),
     apply: (c, q) => { F(c).blasted = true; F(c).sanded = true; bump(c, "body", 6 + q * 0.08); return "Bare, clean metal."; },
   },
   {
@@ -384,12 +384,13 @@ export const TASKS: TaskDef[] = [
   {
     id: "teardownEng", name: "Teardown & measure engine", group: "engine", hours: 4, parts: 0, station: "hoist", domain: "mech", once: true,
     visible: (c) => F(c).engineOnStand, requires: () => null,
-    apply: (c) => { F(c).seized = false; return c.cond.engine < 40 ? "Bores worn — rebuild advised." : "Journals within spec."; },
+    // measuring reveals the damage — it doesn't fix it; only a rebuild clears a seizure
+    apply: (c) => (F(c).seized ? "Seized solid — bearings gone. Rebuild required." : c.cond.engine < 40 ? "Bores worn — rebuild advised." : "Journals within spec."),
   },
   {
     id: "rebuild", name: "Rebuild: bearings, rings, gaskets", group: "engine", hours: 10, parts: 200, station: "hoist", tier: 2, domain: "mech", once: true,
     visible: (c) => F(c).engineOnStand && done(c, "teardownEng"), requires: () => null,
-    apply: (c, q) => { set(c, "engine", 52 + q * 0.47); F(c).engineRebuilt = true; c.engineKm = 0; return "Zeroed engine."; },
+    apply: (c, q) => { set(c, "engine", 52 + q * 0.47); F(c).seized = false; F(c).engineRebuilt = true; c.engineKm = 0; return "Zeroed engine."; },
   },
   {
     id: "refitEng", name: "Refit engine & gearbox", group: "engine", hours: 3, parts: 15, station: "hoist", domain: "mech", once: true,
@@ -399,12 +400,12 @@ export const TASKS: TaskDef[] = [
   /* --- underbody --- */
   {
     id: "susp", name: "Suspension overhaul", group: "mech", hours: 5, parts: 105, station: "lift", domain: "mech", once: true,
-    visible: (c) => F(c).inspected, requires: (c) => (F(c).wheelsOff ? "Wheels are off — refit first" : null),
+    visible: (c) => F(c).inspected, requires: (c) => (F(c).wheelsOff ? null : "Pull the wheels first"),
     apply: (c, q) => { set(c, "suspension", 42 + q * 0.52); return "Bushings & dampers new."; },
   },
   {
     id: "brakesAll", name: "Brake overhaul", group: "mech", hours: 4, parts: 85, station: "lift", domain: "mech", once: true,
-    visible: (c) => F(c).inspected, requires: (c) => (F(c).wheelsOff ? "Wheels are off — refit first" : null),
+    visible: (c) => F(c).inspected, requires: (c) => (F(c).wheelsOff ? null : "Pull the wheels first"),
     apply: (c, q) => { set(c, "brakes", 42 + q * 0.52); return "Discs, drums, lines."; },
   },
   {
@@ -441,8 +442,8 @@ export const TASKS: TaskDef[] = [
   },
   {
     id: "roadtest", name: "Road test & shakedown", group: "reassembly", hours: 1, parts: 0, domain: "gen", once: true,
-    visible: (c) => F(c).firstStart && !F(c).roadTested, requires: () => null,
-    apply: (c) => { F(c).roadTested = true; bump(c, "steering", 4); bump(c, "suspension", 3); return "Tracks straight."; },
+    visible: (c) => F(c).firstStart && !F(c).roadTested, requires: (c) => (F(c).wheelsOff ? "Wheels are off — refit first" : null),
+    apply: (c) => { F(c).roadTested = true; c.km += 25; bump(c, "steering", 4); bump(c, "suspension", 3); return "Tracks straight. +25 km."; },
   },
   /* --- certification --- */
   {

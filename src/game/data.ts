@@ -1,5 +1,5 @@
 import type {
-  Car, CarFlags, Listing, ListingKind, ModelId, Staff, StationDefId, SystemId, TrimId,
+  BodyId, Car, CarFlags, Listing, ListingKind, ModelId, Staff, StationDefId, SystemId, TrimId,
 } from "./types";
 
 /* ---------- RNG ---------- */
@@ -19,16 +19,25 @@ export const fmt = (n: number) => `${Math.round(n).toLocaleString("de-DE")} DM`;
 
 /* ---------- The cars ---------- */
 export interface ModelSpec {
-  id: ModelId; brand: string; name: string; body: string; years: string;
-  trims: TrimId[]; colors: { hex: string; name: string }[];
+  id: ModelId; brand: string; name: string; years: string;
+  trims: TrimId[]; bodies: BodyId[]; colors: { hex: string; name: string }[];
 }
+export const BODY_DEFS: Record<BodyId, { label: string; short: string; mult: number }> = {
+  hatch:  { label: "3-door hatch", short: "HATCH",  mult: 1.0 },
+  estate: { label: "Estate",       short: "ESTATE", mult: 1.06 },
+  sedan:  { label: "4-door sedan", short: "SEDAN",  mult: 1.0 },
+  wagon:  { label: "Wagon",        short: "WAGON",  mult: 1.05 },
+  ute:    { label: "Ute",          short: "UTE",    mult: 1.12 },
+};
+export const bodyOf = (c: { model: ModelId; body?: BodyId }): BodyId =>
+  c.body ?? (c.model === "meridian" ? "sedan" : "hatch");
 export interface TrimSpec {
   id: TrimId; model: ModelId; name: string; engine: string; hp: number; base: number; newPrice: number;
 }
 export const MODELS: Record<ModelId, ModelSpec> = {
   fuchs: {
-    id: "fuchs", brand: "Fuchs", name: "Fuchs 110", body: "3-door hatchback", years: "1981–1989",
-    trims: ["S", "GL", "GTi"],
+    id: "fuchs", brand: "Fuchs", name: "Fuchs 110", years: "1981–1989",
+    trims: ["S", "GL", "GTi"], bodies: ["hatch", "estate"],
     colors: [
       { hex: "#d8dadc", name: "Alpine White" }, { hex: "#a62f24", name: "Mars Red" },
       { hex: "#2f5d8a", name: "Kolibri Blue" }, { hex: "#b9bec2", name: "Atlas Silver" },
@@ -37,8 +46,8 @@ export const MODELS: Record<ModelId, ModelSpec> = {
     ],
   },
   meridian: {
-    id: "meridian", brand: "Meridian", name: "Meridian 390", body: "4-door sedan", years: "1983–1990",
-    trims: ["LX", "Executive", "Regent"],
+    id: "meridian", brand: "Meridian", name: "Meridian 390", years: "1983–1990",
+    trims: ["LX", "Executive", "Regent"], bodies: ["sedan", "wagon", "ute"],
     colors: [
       { hex: "#e8eae7", name: "Arctic White" }, { hex: "#2e5d8f", name: "Reef Blue" },
       { hex: "#b9cfc2", name: "Cool Mint" }, { hex: "#cbb98f", name: "Champagne" },
@@ -162,7 +171,7 @@ export function valueOf(c: Car): number {
   const craftF = 0.8 + (q / 100) * 0.55;
   let opt = 0;
   for (const o of OPTION_DEFS) if (c.options[o.key]) opt += o.add;
-  let v = t.base * mileF * condF * craftF + opt;
+  let v = (t.base * BODY_DEFS[bodyOf(c)].mult) * mileF * condF * craftF + opt;
   if (c.flags.certified) v *= 1.18;
   return Math.max(320, Math.round(v / 10) * 10);
 }
@@ -576,6 +585,13 @@ function rollListing(id: number, r: () => number, kind: ListingKind, rep: number
   const meridianP = kind === "junk" ? 0.42 : 0.22;
   const model: ModelId = r() < meridianP ? "meridian" : "fuchs";
 
+  // body roll — wagons/estates are the practical finds, utes are the rare ones
+  const bRoll = r();
+  const body: BodyId =
+    model === "fuchs"
+      ? (bRoll < 0.68 ? "hatch" : "estate")
+      : (bRoll < 0.55 ? "sedan" : bRoll < 0.82 ? "wagon" : "ute");
+
   const pool = ARCH.filter((a) => a.kind === kind && (!a.models || a.models.includes(model)));
   const a = pool[ri(r, 0, pool.length - 1)];
 
@@ -610,7 +626,7 @@ function rollListing(id: number, r: () => number, kind: ListingKind, rep: number
     radio: r() < (model === "meridian" ? 0.8 : 0.5),
   };
   const fake: Car = {
-    id: -1, model, trim, year, colorHex: color.hex, colorName: color.name, km, engineKm: km,
+    id: -1, model, body, trim, year, colorHex: color.hex, colorName: color.name, km, engineKm: km,
     plate: "", pricePaid: 0, invested: 0, options, cond, flags: { ...blankFlags(), ...(a.flags ?? {}) },
     hidden: [], done: [], craft: [], spot: 0, x: 0, z: 0, rot: 0, tx: 0, tz: 0, trot: 0,
     dockedStation: null, offers: [], offerTimer: 0, queue: [], history: [],
@@ -623,7 +639,7 @@ function rollListing(id: number, r: () => number, kind: ListingKind, rep: number
   const sf = sellFraction(fake);
   return {
     id, kind, title: a.title, seller: a.sellers[ri(r, 0, a.sellers.length - 1)],
-    model, trim, year, km, colorHex: color.hex, colorName: color.name, price,
+    model, body, trim, year, km, colorHex: color.hex, colorName: color.name, price,
     lo: Math.round((v * sf.mult * 0.85) / 10) * 10, hi: Math.round((v * sf.mult * 1.25) / 10) * 10,
     pros: a.pros.filter(() => r() < 0.85).slice(0, 2),
     cons: a.cons.filter(() => r() < 0.85).slice(0, 2),

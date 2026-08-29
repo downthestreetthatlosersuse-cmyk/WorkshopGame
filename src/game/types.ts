@@ -1,5 +1,6 @@
 export type ModelId = "fuchs" | "meridian";
 export type TrimId = "S" | "GL" | "GTi" | "LX" | "Executive" | "Regent";
+export type BodyId = "hatch" | "estate" | "sedan" | "wagon" | "ute";
 
 export type SystemId =
   | "engine" | "structure" | "body" | "paint" | "suspension"
@@ -41,6 +42,7 @@ export interface Offer {
 export interface Car {
   id: number;
   model: ModelId;
+  body: BodyId;
   trim: TrimId;
   year: number;
   colorHex: string;
@@ -108,6 +110,7 @@ export interface Listing {
   title: string;
   seller: string;
   model: ModelId;
+  body: BodyId;
   trim: TrimId;
   year: number;
   km: number;

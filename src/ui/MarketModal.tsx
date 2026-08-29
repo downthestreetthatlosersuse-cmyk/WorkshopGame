@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useGame } from "../game/store";
-import { TRIMS, fmt, isFlagship } from "../game/data";
+import { BODY_DEFS, TRIMS, fmt, isFlagship } from "../game/data";
 import type { ModelId } from "../game/types";
 import { Btn, CarTop, Modal, Tag } from "./Bits";
 
@@ -61,11 +61,14 @@ export function MarketModal() {
           return (
             <div key={l.id} className="rise flex flex-col border border-line bg-panel2 transition-colors hover:border-amber/50">
               <div className="flex gap-3 p-2.5 pb-1.5">
-                <CarTop model={l.model} color={l.colorHex} alloys={l.options.alloys} sunroof={l.options.sunroof} gti={isFlagship(l.trim)} rust={rust} size={l.model === "meridian" ? 50 : 58} />
+                <CarTop model={l.model} body={l.body} color={l.colorHex} alloys={l.options.alloys} sunroof={l.options.sunroof} gti={isFlagship(l.trim)} rust={rust} size={l.model === "meridian" ? 50 : 58} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-[13px] font-bold text-snow">{trim.name}</span>
-                    <Tag tone={isFlagship(l.trim) ? "amber" : "fog"}>{l.trim}</Tag>
+                    <span className="flex items-center gap-1">
+                      <Tag tone="cy">{BODY_DEFS[l.body].short}</Tag>
+                      <Tag tone={isFlagship(l.trim) ? "amber" : "fog"}>{l.trim}</Tag>
+                    </span>
                   </div>
                   <div className="mt-0.5 text-[11px] text-fog">
                     {l.year} · <span className="num">{Math.round(l.km / 1000)}k km</span> · {l.colorName}

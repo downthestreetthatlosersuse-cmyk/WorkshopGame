@@ -233,10 +233,16 @@ export function PlacementHint() {
   const movingStation = useGame((s) => s.movingStation);
   const layoutMode = useGame((s) => s.layoutMode);
   const movingSpot = useGame((s) => s.movingSpot);
+  const spots = useGame((s) => s.spots);
+  const garageLevel = useGame((s) => s.garageLevel);
+  const cars = useGame((s) => s.cars);
   const cancelPlacing = useGame((s) => s.cancelPlacing);
   const rotatePlacing = useGame((s) => s.rotatePlacing);
   const toggleLayout = useGame((s) => s.toggleLayout);
   const selectSpot = useGame((s) => s.selectSpot);
+  const deleteSpot = useGame((s) => s.deleteSpot);
+  const cap = GARAGES[garageLevel].bayCap;
+  const pickedCar = movingSpot != null && movingSpot >= 0 && cars.some((c) => c.spot === movingSpot);
 
   if (placing) {
     const def = STATION_DEFS[placing];
@@ -255,12 +261,34 @@ export function PlacementHint() {
   }
 
   if (layoutMode) {
+    const label =
+      movingSpot === -1 ? "New bay — click the floor to mark it" :
+      movingSpot != null ? "Remark bay — click the floor" :
+      "Bay layout — click a marked bay";
     return (
       <div className="pointer-events-auto absolute bottom-3 left-1/2 z-30 -translate-x-1/2">
-        <div className="hazard flex items-center gap-3 border border-cy/60 bg-panel/95 px-4 py-2 shadow-xl backdrop-blur-sm">
-          <span className="font-display text-[12px] font-bold uppercase tracking-widest text-cy">
-            {movingSpot != null ? "Remark bay — click the floor" : "Bay layout — click a marked bay"}
-          </span>
+        <div className="hazard flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-cy/60 bg-panel/95 px-4 py-2 shadow-xl backdrop-blur-sm">
+          <span className="font-display text-[12px] font-bold uppercase tracking-widest text-cy">{label}</span>
+          {movingSpot == null && (
+            <button
+              onClick={() => selectSpot(-1)}
+              disabled={spots.length >= cap}
+              className="flex items-center gap-1 text-[11px] text-snow hover:text-ok disabled:cursor-not-allowed disabled:opacity-40"
+              title={spots.length >= cap ? `${GARAGES[garageLevel].name} is at its ${cap}-bay limit` : "Mark an extra parking bay"}
+            >
+              <I n="plus" size={12} /> New bay ({spots.length}/{cap})
+            </button>
+          )}
+          {movingSpot != null && movingSpot >= 0 && (
+            <button
+              onClick={deleteSpot}
+              disabled={pickedCar}
+              className="flex items-center gap-1 text-[11px] text-snow hover:text-bad disabled:cursor-not-allowed disabled:opacity-40"
+              title={pickedCar ? "A car is parked here — sell or move it first" : "Remove this bay and free the floor"}
+            >
+              <I n="trash" size={12} /> Delete bay
+            </button>
+          )}
           {movingSpot != null && (
             <button onClick={() => selectSpot(null)} className="flex items-center gap-1 text-[11px] text-snow hover:text-amber2"><I n="x" size={12} /> Drop (Esc)</button>
           )}

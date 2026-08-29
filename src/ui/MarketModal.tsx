@@ -1,18 +1,17 @@
 import { useState } from "react";
 import { useGame } from "../game/store";
-import { GARAGES, TRIMS, fmt } from "../game/data";
+import { TRIMS, fmt } from "../game/data";
 import { Btn, CarTop, Modal, Tag } from "./Bits";
 
 export function MarketModal() {
   const listings = useGame((s) => s.listings);
   const cash = useGame((s) => s.cash);
   const cars = useGame((s) => s.cars);
-  const level = useGame((s) => s.garageLevel);
+  const spots = useGame((s) => s.spots.length);
   const buyCar = useGame((s) => s.buyCar);
   const openModal = useGame((s) => s.openModal);
   const [tab, setTab] = useState<"classified" | "junk">("classified");
 
-  const spots = GARAGES[level].spots.length;
   const freeSpots = spots - cars.length;
   const pool = listings.filter((l) => l.kind === tab);
 

@@ -177,7 +177,7 @@ function PremisesTab() {
               </div>
               <div className="mt-2 grid grid-cols-2 gap-1 text-[11px] text-fog">
                 <span>{g.w}×{g.h} m floor</span>
-                <span>{g.spots.length} parking bays</span>
+                <span>up to {g.bayCap} parking bays</span>
                 <span className="num">rent {fmt(g.rent)}/day</span>
                 <span>{lv >= 2 ? "3-phase power" : "single phase"}</span>
               </div>

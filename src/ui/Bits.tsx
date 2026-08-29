@@ -24,6 +24,8 @@ const PATHS: Record<string, string> = {
   key: "M14 10a4 4 0 10-4 4m4-4l7-7m-7 7l-1.5 1.5M17 7l2 2",
   up: "M12 20V4m0 0l-6 6m6-6l6 6",
   layout: "M12 4v16M4 12h16M12 4L9.5 6.5M12 4l2.5 2.5M12 20l-2.5-2.5M12 20l2.5-2.5M4 12l2.5-2.5M4 12l2.5 2.5M20 12l-2.5-2.5M20 12l-2.5 2.5",
+  plus: "M12 5v14M5 12h14",
+  trash: "M4 7h16M9 7V4h6v3m-9 0l1 13h10l1-13M10 11v6m4-6v6",
 };
 export function I({ n, size = 15, className = "" }: { n: keyof typeof PATHS & string; size?: number; className?: string }) {
   return (

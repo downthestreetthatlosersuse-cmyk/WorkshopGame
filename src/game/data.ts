@@ -61,27 +61,28 @@ export const OPTION_DEFS: { key: keyof Car["options"]; label: string; add: numbe
 /* ---------- Garages ---------- */
 export interface GarageSpec {
   name: string; w: number; h: number; rent: number;
-  spots: [number, number][]; upgradeCost: number; reqRep: number;
+  spots: [number, number][]; bayCap: number; upgradeCost: number; reqRep: number;
 }
 export const GARAGES: GarageSpec[] = [
-  { name: "Backyard lock-up", w: 0, h: 0, rent: 0, spots: [], upgradeCost: 0, reqRep: 0 },
+  { name: "Backyard lock-up", w: 0, h: 0, rent: 0, spots: [], bayCap: 0, upgradeCost: 0, reqRep: 0 },
   {
-    name: "Yard lock-up", w: 10, h: 8, rent: 22,
-    spots: [[2.7, 3.6], [7.3, 3.6]], upgradeCost: 0, reqRep: 0,
+    name: "Yard lock-up", w: 12, h: 9, rent: 22,
+    spots: [[2.7, 3.2], [9.3, 3.2]], bayCap: 4, upgradeCost: 0, reqRep: 0,
   },
   {
-    name: "Rented workshop", w: 14, h: 10, rent: 75,
-    spots: [[2.7, 3.2], [7, 3.2], [11.3, 3.2], [11.4, 7.6]], upgradeCost: 3800, reqRep: 10,
+    name: "Rented workshop", w: 14, h: 12, rent: 75,
+    spots: [[2.7, 2.9], [11.3, 2.9], [2.7, 8.0], [11.3, 8.0]],
+    bayCap: 6, upgradeCost: 3800, reqRep: 10,
   },
   {
     name: "Proper workshop", w: 18, h: 12, rent: 190,
-    spots: [[2.7, 3.2], [7, 3.2], [11.3, 3.2], [15.2, 3.2], [15.2, 8.8]],
-    upgradeCost: 14500, reqRep: 30,
+    spots: [[2.7, 2.9], [7, 2.9], [11.3, 2.9], [2.7, 8.6], [15.3, 8.6]],
+    bayCap: 8, upgradeCost: 14500, reqRep: 30,
   },
   {
     name: "Restoration hall", w: 22, h: 14, rent: 420,
-    spots: [[2.7, 3.2], [7, 3.2], [11.3, 3.2], [15.6, 3.2], [19.4, 3.2], [19.4, 8.6], [19.4, 12.4]],
-    upgradeCost: 39000, reqRep: 60,
+    spots: [[2.7, 2.9], [7.9, 2.9], [18.3, 2.9], [2.7, 9.1], [7.9, 9.1], [18.3, 9.1]],
+    bayCap: 10, upgradeCost: 39000, reqRep: 60,
   },
 ];
 export const DOOR_W = 4.4;

@@ -35,6 +35,7 @@ export interface Actions {
   selectSpot: (i: number | null) => void;
   setSpotCursor: (x: number, z: number) => void;
   confirmSpot: () => void;
+  deleteSpot: () => void;
   upgradeStation: (id: number) => void;
   sellStation: (id: number) => void;
   buyCar: (listingId: number) => void;
@@ -83,12 +84,9 @@ function initState(): GameState & { youJob: number | null } {
 }
 
 function bootStations(level: number): PlacedStation[] {
-  // every garage comes with a basic toolbox already bolted to the wall
+  // every garage comes with a basic toolbox in the back-left corner, clear of bays and the door
   const g = GARAGES[level];
-  const s: PlacedStation = { id: 1, def: "bench", tier: 1, x: 1, z: 1, rot: 0, occupant: null, invested: 320 };
-  s.x = clamp(s.x, 1, g.w - 3);
-  s.z = clamp(s.z, 1, g.h - 2);
-  return [s];
+  return [{ id: 1, def: "bench", tier: 1, x: 0, z: g.h - 1, rot: 0, occupant: null, invested: 320 }];
 }
 
 export const useGame = create<Store>()((set, get) => {
@@ -267,6 +265,9 @@ export const useGame = create<Store>()((set, get) => {
       if (s.garageLevel < d.minLevel) { pushToast("bad", `${d.name} needs garage level ${d.minLevel}.`); return; }
       if (s.cash < d.cost) { pushToast("bad", `Need ${fmt(d.cost)} for ${d.name}.`); return; }
       set({ placing: def, placingRot: 0, modal: null, selCar: null, selStation: null, movingStation: null, layoutMode: false, movingSpot: null });
+      // drop the ghost straight onto a valid tile so the player can just click
+      const t = findFreeTile(get(), def);
+      if (t) set({ placeX: t.x, placeZ: t.z, placeOk: true });
     },
     startMoveStation: (id) => {
       const s = get();
@@ -290,8 +291,9 @@ export const useGame = create<Store>()((set, get) => {
       const g = GARAGES[s.garageLevel];
       const odd = s.placingRot % 2 === 1;
       const w = odd ? d.d : d.w, h = odd ? d.w : d.d;
-      const px = clamp(Math.round(x - w / 2), 0, g.w - w);
-      const pz = clamp(Math.round(z - h / 2), 0, g.h - h);
+      // half-tile grid — lets wide equipment fit between bays
+      const px = clamp(Math.round((x - w / 2) * 2) / 2, 0, g.w - w);
+      const pz = clamp(Math.round((z - h / 2) * 2) / 2, 0, g.h - h);
       const ok = canPlaceHere(s, s.placing, px, pz, s.placingRot, {
         spots: s.spots, excludeId: s.movingStation ?? undefined, cars: s.cars,
       });
@@ -331,7 +333,17 @@ export const useGame = create<Store>()((set, get) => {
     },
     selectSpot: (i) => {
       const s = get();
-      if (!s.layoutMode || i == null) { set({ movingSpot: null }); return; }
+      if (i == null) { set({ movingSpot: null }); return; }
+      // -1 = mark a brand-new bay
+      if (i === -1) {
+        if (!s.layoutMode) return;
+        const g = GARAGES[s.garageLevel];
+        if (s.spots.length >= g.bayCap) { pushToast("bad", `${g.name} has room for ${g.bayCap} bays at most.`); return; }
+        const cx = Math.round(g.w / 2), cz = Math.round(g.h / 2);
+        set({ movingSpot: -1, spotX: cx, spotZ: cz, spotOk: canSpotHere(s, cx, cz, -1) });
+        return;
+      }
+      if (!s.layoutMode) { set({ movingSpot: null }); return; }
       const p = s.spots[i];
       if (!p) return;
       set({ movingSpot: i, spotX: p[0], spotZ: p[1], spotOk: true });
@@ -349,11 +361,29 @@ export const useGame = create<Store>()((set, get) => {
       if (!s.layoutMode || s.movingSpot == null) return;
       if (!s.spotOk) { pushToast("bad", "Can't park there — blocked."); return; }
       const idx = s.movingSpot;
+      if (idx === -1) {
+        const g = GARAGES[s.garageLevel];
+        if (s.spots.length >= g.bayCap) { pushToast("bad", `${g.name} has room for ${g.bayCap} bays at most.`); return; }
+        set({ spots: [...s.spots, [s.spotX, s.spotZ] as [number, number]], movingSpot: null });
+        pushToast("ok", `New bay ${s.spots.length + 1} marked.`);
+        return;
+      }
       const spots = s.spots.map((p, i) => (i === idx ? ([s.spotX, s.spotZ] as [number, number]) : p));
       // a car resting in this bay drives over to the fresh marking
       const cars = s.cars.map((c) => (c.spot === idx && c.dockedStation == null ? { ...c, tx: s.spotX, tz: s.spotZ } : c));
       set({ spots, cars, movingSpot: null });
       pushToast("ok", `Bay ${idx + 1} remarked — cars will use the new line.`);
+    },
+    deleteSpot: () => {
+      const s = get();
+      if (s.movingSpot == null || s.movingSpot < 0) return;
+      const idx = s.movingSpot;
+      if (s.cars.some((c) => c.spot === idx)) { pushToast("bad", "A car is parked in this bay — sell or move it first."); return; }
+      const spots = s.spots.filter((_, i) => i !== idx);
+      // keep car → bay references consistent after the index shift
+      const cars = s.cars.map((c) => (c.spot > idx ? { ...c, spot: c.spot - 1 } : c));
+      set({ spots, cars, movingSpot: null });
+      pushToast("info", `Bay ${idx + 1} deleted — the floor space is free now.`);
     },
 
     upgradeStation: (id) => {
@@ -715,16 +745,16 @@ export function canPlaceHere(
   const d = STATION_DEFS[def];
   const g = GARAGES[s.garageLevel];
   const r = stationRect({ w: d.w, d: d.d, x, z, rot });
-  if (r.x < 0.3 || r.z < 0.3 || r.x + r.w > g.w - 0.3 || r.z + r.d > g.h - 0.3) return false;
+  if (r.x < -0.01 || r.z < -0.01 || r.x + r.w > g.w + 0.01 || r.z + r.d > g.h + 0.01) return false;
   // door zone
   if (r.z + r.d > g.h - 1.8 && r.x < g.w / 2 + DOOR_W / 2 && r.x + r.w > g.w / 2 - DOOR_W / 2) return false;
   for (const st of s.stations) {
     if (opts.excludeId != null && st.id === opts.excludeId) continue;
     const d2 = STATION_DEFS[st.def];
-    if (rectsHit(r, stationRect({ w: d2.w, d: d2.d, x: st.x, z: st.z, rot: st.rot }), 0.15)) return false;
+    if (rectsHit(r, stationRect({ w: d2.w, d: d2.d, x: st.x, z: st.z, rot: st.rot }), 0.08)) return false;
   }
   for (const spot of opts.spots ?? g.spots) {
-    if (rectsHit(r, { x: spot[0] - CAR_W / 2, z: spot[1] - CAR_L / 2, w: CAR_W, d: CAR_L }, 0.2)) return false;
+    if (rectsHit(r, { x: spot[0] - CAR_W / 2, z: spot[1] - CAR_L / 2, w: CAR_W, d: CAR_L }, 0.1)) return false;
   }
   // never drop equipment on a car
   if (opts.cars) {
@@ -737,6 +767,21 @@ export function canPlaceHere(
   return true;
 }
 
+/** Find the free tile closest to the garage center where this station fits. */
+function findFreeTile(s: Store, def: StationDefId, excludeId?: number): { x: number; z: number } | null {
+  const d = STATION_DEFS[def];
+  const g = GARAGES[s.garageLevel];
+  let best: { x: number; z: number; dist: number } | null = null;
+  for (let px = 0; px <= g.w - d.w; px += 0.5) {
+    for (let pz = 0; pz <= g.h - d.d; pz += 0.5) {
+      if (!canPlaceHere(s, def, px, pz, 0, { excludeId, spots: s.spots, cars: s.cars })) continue;
+      const dist = Math.hypot(px + d.w / 2 - g.w / 2, pz + d.d / 2 - g.h / 2);
+      if (!best || dist < best.dist) best = { x: px, z: pz, dist };
+    }
+  }
+  return best;
+}
+
 /** Can a parking bay be remarked with its center at (x, z)? */
 export function canSpotHere(
   s: Pick<GameState, "stations" | "garageLevel" | "spots">,
@@ -744,17 +789,17 @@ export function canSpotHere(
 ): boolean {
   const g = GARAGES[s.garageLevel];
   const r = { x: x - CAR_W / 2, z: z - CAR_L / 2, w: CAR_W, d: CAR_L };
-  if (r.x < 0.35 || r.z < 0.35 || r.x + r.w > g.w - 0.35 || r.z + r.d > g.h - 0.35) return false;
+  if (r.x < 0.2 || r.z < 0.2 || r.x + r.w > g.w - 0.2 || r.z + r.d > g.h - 0.2) return false;
   // keep the roller door clear
   if (r.z + r.d > g.h - 1.6 && r.x < g.w / 2 + DOOR_W / 2 + 0.4 && r.x + r.w > g.w / 2 - DOOR_W / 2 - 0.4) return false;
   for (const st of s.stations) {
     const d2 = STATION_DEFS[st.def];
-    if (rectsHit(r, stationRect({ w: d2.w, d: d2.d, x: st.x, z: st.z, rot: st.rot }), 0.25)) return false;
+    if (rectsHit(r, stationRect({ w: d2.w, d: d2.d, x: st.x, z: st.z, rot: st.rot }), 0.15)) return false;
   }
   for (let i = 0; i < s.spots.length; i++) {
     if (i === excludeIdx) continue;
     const sp = s.spots[i];
-    if (rectsHit(r, { x: sp[0] - CAR_W / 2, z: sp[1] - CAR_L / 2, w: CAR_W, d: CAR_L }, 0.5)) return false;
+    if (rectsHit(r, { x: sp[0] - CAR_W / 2, z: sp[1] - CAR_L / 2, w: CAR_W, d: CAR_L }, 0.35)) return false;
   }
   return true;
 }

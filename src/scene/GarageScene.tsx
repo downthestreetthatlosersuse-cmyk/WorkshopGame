@@ -156,8 +156,8 @@ function Garage() {
         <boxGeometry args={[g.w, 0.12, 0.02]} />
         <meshStandardMaterial color="#d8a020" roughness={0.6} />
       </mesh>
-      {/* decor: drums + tyre stack in a corner */}
-      <group position={[0.9, 0, g.h - 1.0]}>
+      {/* decor: drums + tyre stack in corners */}
+      <group position={[g.w - 0.9, 0, 0.9]}>
         <mesh position={[0, 0.35, 0]} castShadow><cylinderGeometry args={[0.3, 0.3, 0.7, 12]} /><meshStandardMaterial color="#7a3b2e" roughness={0.7} /></mesh>
         <mesh position={[0.7, 0.35, 0.15]} castShadow><cylinderGeometry args={[0.3, 0.3, 0.7, 12]} /><meshStandardMaterial color="#2e5a7a" roughness={0.7} /></mesh>
         <mesh position={[0.3, 1.0, 0.05]} castShadow><cylinderGeometry args={[0.3, 0.3, 0.7, 12]} /><meshStandardMaterial color="#5a6a3a" roughness={0.7} /></mesh>

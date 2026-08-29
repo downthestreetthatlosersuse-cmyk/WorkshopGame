@@ -141,13 +141,25 @@ export function valueOf(c: Car): number {
   if (c.flags.certified) v *= 1.18;
   return Math.max(320, Math.round(v / 10) * 10);
 }
-/** Scrap payout — deliberately a fraction of value so restoring & selling always wins. */
+/** Scrap payout — below even junk purchase prices, so stripping is a last resort. */
 export function stripValue(c: Car): number {
   const v = valueOf(c);
-  let out = v * 0.3 + 90;
-  if (c.options.alloys) out += 60; // wheels go to the scrap man separately
+  let out = v * 0.16 + 60;
+  if (c.options.alloys) out += 40; // wheels go to the scrap man separately
   return Math.round(out / 5) * 5;
 }
+
+/** Which job resolves which hidden fault (found by diagnosis). */
+export const HIDDEN_FIX: Record<string, string> = {
+  "Exhaust hanger cracked": "exhaust",
+  "Gearbox bearing noisy": "rebuild",
+  "Sills rotting inside": "patches",
+  "Floor pans rotted": "floors",
+  "Structural rot in rails": "floors",
+  "Chassis leg kinked": "floors",
+  "Rod knock, seized at 3 cylinders": "rebuild",
+  "Mice nest in heater": "rinterior",
+};
 
 /** Weighted condition average, 0–100. */
 export function condAvg(c: Car): number {
@@ -178,6 +190,8 @@ export function sellFraction(c: Car): { mult: number; kind: "collector" | "enthu
   if (!c.flags.runs) defect += 0.12;
   if (c.flags.seized) defect += 0.05;
   if (!c.flags.engineIn) defect += 0.08;
+  // every unrepaired known fault is warranty risk a buyer prices in
+  defect += 0.035 * c.hidden.length;
 
   // craft premium — only earned by real work (craft sits at 35 untouched)
   const prem = craft > 42 ? Math.min(0.65, (craft - 42) * 0.016) : 0;
@@ -205,7 +219,7 @@ export function workSpeed(skill: number, trait: Staff["trait"], hasWasher: boole
   if (trait === "quick") s *= 1.25;
   if (trait === "slow") s *= 0.8;
   if (hasWasher && (task.group === "teardown" || task.id === "rebuild" || task.id === "teardownEng")) {
-    s *= 1 + washerTier * 0.07;
+    s *= 1 + washerTier * 0.12;
   }
   return s;
 }
@@ -550,13 +564,16 @@ function rollListing(id: number, r: () => number, kind: ListingKind, rep: number
     hidden: [], done: [], craft: [], spot: 0, x: 0, z: 0, rot: 0, tx: 0, tz: 0, trot: 0,
     dockedStation: null, offers: [], offerTimer: 0, queue: [], history: [],
   };
+  const hidden = a.hidden.filter(() => r() < 0.8);
+  fake.hidden = hidden;
   const v = valueOf(fake);
   const price = Math.round((v * rnd(r, a.priceF[0], a.priceF[1])) / 10) * 10;
-  const hidden = a.hidden.filter(() => r() < 0.8);
+  // honest market window: what buyers actually pay for this state, ± tolerance
+  const sf = sellFraction(fake);
   return {
     id, kind, title: a.title, seller: a.sellers[ri(r, 0, a.sellers.length - 1)],
     trim, year, km, colorHex: color.hex, colorName: color.name, price,
-    lo: Math.round((v * 0.78) / 10) * 10, hi: Math.round((v * 1.18) / 10) * 10,
+    lo: Math.round((v * sf.mult * 0.85) / 10) * 10, hi: Math.round((v * sf.mult * 1.25) / 10) * 10,
     pros: a.pros.filter(() => r() < 0.85).slice(0, 2),
     cons: a.cons.filter(() => r() < 0.85).slice(0, 2),
     hiddenCount: hidden.length, options, cond, hidden,

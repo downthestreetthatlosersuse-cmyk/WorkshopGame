@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useGame } from "../game/store";
 import {
-  GROUP_LABEL, OPTION_DEFS, SYSTEMS, STATION_DEFS, TASKS, TRIMS,
-  computeQuality, fmt, skillFor, taskById, valueOf,
+  GROUP_LABEL, HIDDEN_FIX, OPTION_DEFS, SYSTEMS, STATION_DEFS, TASKS, TRIMS,
+  computeQuality, fmt, sellFraction, skillFor, taskById, valueOf,
   type TaskGroup,
 } from "../game/data";
 import type { Car } from "../game/types";
@@ -35,6 +35,7 @@ function Panel({ car }: { car: Car }) {
 
   const trim = TRIMS[car.trim];
   const v = valueOf(car);
+  const quickPrice = Math.round((v * sellFraction(car).mult * 0.85) / 10) * 10;
   const now = day * 1440 + minutes;
   const unknownExact = !car.flags.diagnosed;
 
@@ -77,8 +78,12 @@ function Panel({ car }: { car: Car }) {
               {car.flags.certified && <Tag tone="amber">certified</Tag>}
               {car.flags.listed && <Tag tone="cy">for sale</Tag>}
               {car.hidden.length > 0 && (car.flags.diagnosed
-                ? car.hidden.map((h) => <Tag key={h} tone="bad">{h}</Tag>)
-                : <Tag tone="warn">{car.hidden.length} hidden fault{car.hidden.length > 1 ? "s" : ""}?</Tag>)}
+                ? car.hidden.map((h) => (
+                    <Tag key={h} tone="bad">
+                      {h} → fix: {taskById(HIDDEN_FIX[h])?.name ?? "specialist"}
+                    </Tag>
+                  ))
+                : <Tag tone="warn">{car.hidden.length} hidden fault{car.hidden.length > 1 ? "s" : ""}? (buyers discount unknowns)</Tag>)}
             </div>
           </div>
           <button onClick={() => selectCar(null)} className="mt-0.5 text-fog hover:text-bad"><I n="x" size={17} /></button>
@@ -160,8 +165,8 @@ function Panel({ car }: { car: Car }) {
             <Btn kind={car.flags.listed ? "ghost" : "solid"} small onClick={() => toggleList(car.id)} disabled={car.queue.length > 0}>
               {car.flags.listed ? "Withdraw listing" : "List for sale"}
             </Btn>
-            <Btn small kind="ghost" onClick={() => quickSell(car.id)} disabled={car.queue.length > 0} title="Instant dealer sale at 72% of value">
-              Quick-sell · {fmt(v * 0.72)}
+            <Btn small kind="ghost" onClick={() => quickSell(car.id)} disabled={car.queue.length > 0} title="Instant dealer sale — market pays for the car's state, minus a walk-in haircut">
+              Quick-sell · {fmt(quickPrice)}
             </Btn>
           </div>
           {car.flags.listed && car.offers.length === 0 && (

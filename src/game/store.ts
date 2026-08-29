@@ -6,7 +6,7 @@ import {
   CAR_L, CAR_W, DOOR_W, GARAGES, STATION_DEFS, TASKS, taskById,
   bayAnchor, clamp, computeQuality, fmt, mulberry32, ri, rollCandidates,
   rollListings, skillFor, stationRect, rectsHit, stripValue, valueOf, workSpeed,
-  sellFraction, defaultFlags, plate,
+  sellFraction, HIDDEN_FIX, defaultFlags, plate,
 } from "./data";
 
 const MIN_PER_SEC = 10; // game minutes per real second at 1x
@@ -190,6 +190,12 @@ export const useGame = create<Store>()((set, get) => {
     if (task.once && !car.done.includes(task.id)) car.done.push(task.id);
     const craftGroups = ["quick", "body", "paint", "engine", "mech", "reassembly", "cert"];
     if (craftGroups.includes(task.group)) car.craft.push(q);
+    // the right repair clears discovered faults — buyers stop pricing in the risk
+    const fixed = car.hidden.filter((h) => HIDDEN_FIX[h] === task.id);
+    if (fixed.length) {
+      car.hidden = car.hidden.filter((h) => HIDDEN_FIX[h] !== task.id);
+      car.history.push(`Fault resolved: ${fixed.join(", ")}`);
+    }
     car.history.push(`${task.name} — quality ${q} (${workerName(s, job.workerId)})`);
     gainSkill(s, job.workerId, task, task.hours);
     s.stats.jobsDone++;
@@ -521,7 +527,8 @@ export const useGame = create<Store>()((set, get) => {
       const car = s.cars.find((c) => c.id === carId);
       if (!car) return;
       if (car.queue.length) { pushToast("bad", "Finish or cancel its jobs before selling."); return; }
-      const amt = Math.round((valueOf(car) * 0.72) / 10) * 10;
+      // instant dealer sale: what the market pays for this state, minus the walk-in haircut
+      const amt = Math.round((valueOf(car) * sellFraction(car).mult * 0.85) / 10) * 10;
       s.cash += amt;
       const profit = amt - car.pricePaid - car.invested;
       s.stats.sold++;
